@@ -17,6 +17,7 @@ import {
   CreditCard,
   Flag,
   FileCheck2,
+  Headphones,
   Megaphone,
   PlusCircle,
   ShieldCheck,
@@ -34,6 +35,7 @@ import { activateUserAction } from "@/lib/actions/admin";
 import { Badge, ButtonLink, Card, CardBody, EmptyState, Table, cx } from "@/components/ui/primitives";
 import { StatusBadge } from "@/components/ui/status";
 import { ActionButton } from "@/components/admin/action-forms";
+import { supportWaitingCount } from "@/lib/services/messaging";
 import { AnimatedBackdrop } from "@/components/ui/animated-backdrop";
 
 export const metadata: Metadata = { title: "Admin overview" };
@@ -80,6 +82,7 @@ export default async function AdminOverviewPage() {
     pendingUsers,
     latestUsers,
     activity,
+    supportWaiting,
   ] = await Promise.all([
     db.user.groupBy({ by: ["status"], _count: true }),
     db.userRole.groupBy({ by: ["role"], _count: true }),
@@ -121,6 +124,7 @@ export default async function AdminOverviewPage() {
     can("audit.view")
       ? db.auditLog.findMany({ orderBy: { createdAt: "desc" }, take: 8, select: { id: true, action: true, entityType: true, createdAt: true, actor: { select: { fullName: true } } } })
       : Promise.resolve([]),
+    can("support.chat") ? supportWaitingCount() : Promise.resolve(0),
   ]);
 
   const byStatus = (s: string) => usersByStatus.find((r) => r.status === s)?._count ?? 0;
@@ -148,6 +152,7 @@ export default async function AdminOverviewPage() {
   });
 
   const queues: { href: string; label: string; count: number; perm: Permission; icon: ReactNode }[] = [
+    { href: "/admin/support", label: "Support chats waiting", count: supportWaiting, perm: "support.chat", icon: <Headphones className="h-5 w-5" /> },
     { href: "#awaiting-approval", label: "Accounts awaiting approval", count: awaiting.length, perm: "verifications.review", icon: <UserCheck className="h-5 w-5" /> },
     { href: "/admin/payments", label: "Payment reviews", count: pendingPayments, perm: "payments.review", icon: <CreditCard className="h-5 w-5" /> },
     { href: "/admin/verifications?type=user", label: "Identity verifications", count: pendingUserVerifications, perm: "verifications.review", icon: <FileCheck2 className="h-5 w-5" /> },

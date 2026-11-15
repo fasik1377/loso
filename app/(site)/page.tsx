@@ -29,7 +29,7 @@ import { HeroSearch } from "@/components/marketplace/hero-search";
 import { HeroStageProvider, StageCaption, StagePhotos } from "@/components/marketplace/hero-stage";
 import { CategoryIcon } from "@/components/marketplace/category-icon";
 import { JobCard, WorkerCard } from "@/components/marketplace/cards";
-import { AdSlot } from "@/components/marketplace/ad-slot";
+import { AdCarouselSlot } from "@/components/marketplace/ad-carousel-slot";
 import { TopRatedShowcase } from "@/components/marketplace/spotlight";
 import { SpotlightPopup, type SpotlightItem } from "@/components/marketplace/spotlight-popup";
 import { CategoryMarquee } from "@/components/marketplace/category-marquee";
@@ -58,7 +58,7 @@ async function HomePageContent() {
         services: { where: { active: true }, include: { category: true }, take: 2 },
         areas: { include: { location: true }, take: 2 },
       },
-      orderBy: [{ ratingAverage: "desc" }, { completedCount: "desc" }],
+      orderBy: [{ rankScore: "desc" }, { completedCount: "desc" }],
       take: 6,
     }),
     topRated(5),
@@ -185,7 +185,7 @@ async function HomePageContent() {
       {/* Sponsored jobs (admin-posted paid placements) */}
       <div className="mx-auto max-w-7xl px-4 pt-14 sm:px-6">
         <Reveal>
-          <AdSlot slot="HOME" take={3} title={h.sponsored} />
+          <AdCarouselSlot slot="HOME" title={h.sponsored} houseAd />
         </Reveal>
       </div>
 

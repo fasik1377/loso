@@ -236,6 +236,7 @@ enum FilePurpose {
   COMPANY_LOGO
   COMPANY_DOCUMENT
   AD_BANNER
+  CHAT_ATTACHMENT
 }
 
 /// File metadata only; bytes live in the configured storage driver under `storageKey`.
@@ -316,6 +317,9 @@ model WorkerProfile {
   ratingAverage       Float?
   ratingCount         Int           @default(0)
   completedCount      Int           @default(0)
+  /// Ranking score (0..100) used to surface the best workers; see lib/domain/ranking.ts.
+  rankScore           Float?        @default(0)
+  recommendCount      Int?          @default(0)
   createdAt           DateTime      @default(now())
   updatedAt           DateTime      @updatedAt
 
@@ -326,6 +330,7 @@ model WorkerProfile {
   portfolio PortfolioItem[]
 
   @@index([offersServices, availability])
+  @@index([rankScore])
 }
 
 model WorkerSkill {
@@ -714,6 +719,16 @@ model Review {
   subjectId        String
   rating           Int // 1..5, enforced by validation in reviewSchema + createReview
   comment          String?
+  /// Optional detail ratings (1..5) for the work and the worker.
+  qualityRating       Int?
+  punctualityRating   Int?
+  communicationRating Int?
+  valueRating         Int?
+  /// Would the customer hire this worker again?
+  recommend        Boolean?
+  /// The worker's public reply to the review.
+  workerReply      String?
+  workerRepliedAt  DateTime?
   status           ReviewStatus @default(VISIBLE)
   hiddenReason     String?
   hiddenById       String?
@@ -758,6 +773,12 @@ model Conversation {
   jobApplicationId String? // at most one per application, enforced in ensureConversation()
   lastMessageAt    DateTime?
   createdAt        DateTime  @default(now())
+  /// DIRECT = between members; SUPPORT = a member talking to the Looso staff team.
+  kind             ConversationKind? @default(DIRECT)
+  /// SUPPORT only: the member who opened it, whether it is open, and when staff last read it.
+  ownerId          String?
+  supportStatus    SupportStatus?
+  staffLastReadAt  DateTime?
 
   serviceRequest ServiceRequest?           @relation(fields: [serviceRequestId], references: [id], onDelete: SetNull)
   jobApplication JobApplication?           @relation(fields: [jobApplicationId], references: [id], onDelete: SetNull)
@@ -765,8 +786,20 @@ model Conversation {
   messages       Message[]
 
   @@index([lastMessageAt])
+  @@index([kind, lastMessageAt])
+  @@index([ownerId])
   @@index([serviceRequestId])
   @@index([jobApplicationId])
+}
+
+enum ConversationKind {
+  DIRECT
+  SUPPORT
+}
+
+enum SupportStatus {
+  OPEN
+  RESOLVED
 }
 
 model ConversationParticipant {
@@ -774,6 +807,8 @@ model ConversationParticipant {
   conversationId String
   userId         String
   lastReadAt     DateTime?
+  /// Last keystroke time, for the "typing…" indicator.
+  typingAt       DateTime?
   joinedAt       DateTime  @default(now())
 
   conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
@@ -788,6 +823,8 @@ model Message {
   conversationId String
   senderId       String
   body           String
+  /// Optional photo (StoredFile, purpose CHAT_ATTACHMENT); visible to the conversation only.
+  attachmentFileId String?
   hiddenAt       DateTime? // set by moderators after a report
   createdAt      DateTime  @default(now())
 

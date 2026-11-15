@@ -1,4 +1,5 @@
 import "server-only";
+import { recomputeWorkerStats } from "./ranking";
 import { randomUUID } from "node:crypto";
 import { db } from "@/lib/db";
 import { AppError, conflict, forbidden, notFound } from "@/lib/errors";
@@ -180,6 +181,8 @@ export async function reviewVerification(
       await tx.user.update({ where: { id: sub.userId }, data: { status: "REJECTED", statusReason: note } });
     }
     await audit({ actorId: actor.id, action: `verification.${decision}`, entityType: "VerificationSubmission", entityId: sub.id, metadata: { note: note ?? null } }, tx);
+    // A verified identity is part of a worker's ranking.
+    if (!sub.companyId && decision === "approve") await recomputeWorkerStats(tx, sub.userId);
     await notify(
       {
         userId: sub.userId,

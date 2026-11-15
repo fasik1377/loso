@@ -9,7 +9,7 @@ import { areaLocations, jobCategories } from "@/lib/services/taxonomy";
 import { buildQuery, int, str } from "@/lib/search-params";
 import { humanize } from "@/lib/format";
 import { JobCard } from "@/components/marketplace/cards";
-import { AdSlot } from "@/components/marketplace/ad-slot";
+import { AdCarouselSlot } from "@/components/marketplace/ad-carousel-slot";
 import { EmptyState, Pagination, buttonClass } from "@/components/ui/primitives";
 import { inputClass } from "@/components/ui/form";
 
@@ -76,7 +76,7 @@ async function JobsPageContent({ searchParams }: PageProps<"/jobs">) {
         </form>
 
         <div>
-          <AdSlot slot="JOBS" className="mb-8" title="Sponsored jobs" />
+          <AdCarouselSlot slot="JOBS" className="mb-8" />
           {result.jobs.length === 0 ? (
             <EmptyState icon={<Briefcase className="h-8 w-8" />} title="No jobs match your search" description="Try removing some filters or check back later." />
           ) : (

@@ -83,6 +83,10 @@ describe.skipIf(!enabled)("workflows (database)", async () => {
   afterAll(async () => {
     await db.auditLog.deleteMany({ where: { OR: [{ actorId: { in: created } }, { entityId: { in: created } }] } });
     await db.job.deleteMany({ where: { postedById: { in: created } } });
+    // Support chats are owned by (not linked to) their member, so remove them explicitly.
+    const support = await db.conversation.findMany({ where: { kind: "SUPPORT", ownerId: { in: created } }, select: { id: true } });
+    await db.message.deleteMany({ where: { conversationId: { in: support.map((c) => c.id) } } });
+    await db.conversation.deleteMany({ where: { id: { in: support.map((c) => c.id) } } });
     // One at a time: on MongoDB Prisma emulates cascades, and a bulk delete can outlast the
     // transaction window on a high-latency connection.
     for (const id of created) await db.user.delete({ where: { id } }).catch(() => undefined);
@@ -147,6 +151,43 @@ describe.skipIf(!enabled)("workflows (database)", async () => {
     expect((await accounts.getAccountSnapshot(id)).stage).toBe("PAYMENT_UNDER_REVIEW");
 
     await expect(accounts.setAccountStatus(admin, admin.id, "suspend", "x")).rejects.toThrow(/own account/);
+  });
+
+  it("admins create, edit and delete ads; the recorded payment survives deletion", async () => {
+    const ads = await import("@/lib/services/ads");
+    const { staffAdvertisementSchema, staffAdvertisementUpdateSchema } = await import("@/lib/validation/schemas");
+    const admin = await staff();
+    const today = new Date().toLocaleDateString("en-CA");
+    const nextMonth = new Date(Date.now() + 30 * 86_400_000).toLocaleDateString("en-CA");
+    const ref = `ADTEST-${run}`;
+    const ad = await ads.createStaffAdvertisement(
+      admin,
+      staffAdvertisementSchema.parse({ businessName: `Test Biz ${run}`, title: "Grand opening sale", startsAt: today, endsAt: nextMonth, slots: ["HOME"], charge: "500", paymentMethod: "bank_transfer", paymentReference: ref }),
+      null,
+    );
+    expect((await ads.activeAdsFor("HOME", 50)).some((a) => a.id === ad.id)).toBe(true);
+
+    // Edit: new headline, moved from the homepage to the jobs page.
+    await ads.updateStaffAdvertisement(
+      admin,
+      ad.id,
+      staffAdvertisementUpdateSchema.parse({ businessName: `Test Biz ${run}`, title: "Grand opening — 20% off", startsAt: today, endsAt: nextMonth, slots: ["JOBS", "SERVICES"] }),
+      { newFileId: null, remove: false },
+    );
+    const edited = await db.advertisement.findUniqueOrThrow({ where: { id: ad.id }, include: { placements: true } });
+    expect(edited.title).toBe("Grand opening — 20% off");
+    expect(edited.placements.map((p) => p.slot).sort()).toEqual(["JOBS", "SERVICES"]);
+    expect(edited.chargeMinor).toBe(50_000); // the fee is never changed by an edit
+    expect((await ads.activeAdsFor("HOME", 50)).some((a) => a.id === ad.id)).toBe(false);
+    expect((await ads.activeAdsFor("JOBS", 50)).some((a) => a.id === ad.id)).toBe(true);
+
+    await ads.deleteAdvertisement(admin, ad.id);
+    expect(await db.advertisement.findUnique({ where: { id: ad.id } })).toBeNull();
+    expect(await db.advertisementPlacement.count({ where: { advertisementId: ad.id } })).toBe(0);
+    const payment = await db.paymentTransaction.findFirstOrThrow({ where: { providerReference: ref } });
+    expect(payment.amountMinor).toBe(50_000); // kept for the accounts
+    expect(await db.auditLog.count({ where: { entityId: ad.id, action: "ad.delete", actorId: admin.id } })).toBe(1);
+    await db.paymentTransaction.delete({ where: { id: payment.id } }); // test cleanup
   });
 
   it("one phone number = one account, whatever format it is typed in", async () => {
@@ -219,6 +260,42 @@ describe.skipIf(!enabled)("workflows (database)", async () => {
     expect(after.ratingAverage).toBeNull();
   });
 
+  it("detailed reviews feed the ranking; the worker can reply; hiding recomputes", async () => {
+    const { user: worker, categoryId } = await activeWorker();
+    const customer = await activeCustomer();
+    const before = (await db.workerProfile.findUniqueOrThrow({ where: { userId: worker.id } })).rankScore ?? 0;
+
+    const req = await sr.createServiceRequest(customer, { workerId: worker.id, categoryId, title: "Fix lights", description: "Two lights in the kitchen stopped working", preferredAt: undefined, locationId: undefined, addressDetail: undefined, budget: undefined }, []);
+    for (const step of ["accept", "start", "markFinished"] as const) await sr.transitionServiceRequest(worker, req.id, step);
+    await sr.transitionServiceRequest(customer, req.id, "confirmComplete");
+    // The customer is invited to rate the work.
+    expect(await db.notification.count({ where: { userId: customer.id, type: "REVIEW", link: `/dashboard/service-requests/${req.id}` } })).toBe(1);
+
+    const { reviewSchema } = await import("@/lib/validation/schemas");
+    await sr.createReview(
+      customer,
+      reviewSchema.parse({ serviceRequestId: req.id, rating: "5", comment: "Arrived on time and fixed everything quickly. Very professional.", qualityRating: "5", punctualityRating: "5", communicationRating: "4", valueRating: "", recommend: "yes" }),
+    );
+    const review = await db.review.findUniqueOrThrow({ where: { serviceRequestId: req.id } });
+    expect([review.qualityRating, review.punctualityRating, review.communicationRating, review.valueRating, review.recommend]).toEqual([5, 5, 4, null, true]);
+
+    const after = await db.workerProfile.findUniqueOrThrow({ where: { userId: worker.id } });
+    expect(after.ratingCount).toBe(1);
+    expect(after.recommendCount).toBe(1);
+    expect(after.rankScore ?? 0).toBeGreaterThan(before);
+
+    // Only the reviewed worker may reply.
+    await expect(sr.replyToReview(customer, { reviewId: review.id, reply: "Thanks!" })).rejects.toThrow();
+    await sr.replyToReview(worker, { reviewId: review.id, reply: "Thank you, happy to help again!" });
+    expect((await db.review.findUniqueOrThrow({ where: { id: review.id } })).workerReply).toBe("Thank you, happy to help again!");
+
+    // Hiding the review removes it from the ranking.
+    await sr.moderateReview(await staff("MODERATOR"), review.id, true, "Test hide");
+    const hidden = await db.workerProfile.findUniqueOrThrow({ where: { userId: worker.id } });
+    expect(hidden.ratingCount).toBe(0);
+    expect(hidden.rankScore ?? 0).toBeLessThan(after.rankScore ?? 0);
+  });
+
   it("employer must be verified to publish; applications are unique", async () => {
     const employer = await sessionUser(await register("EMPLOYER"));
     // Employers start pending: an administrator must verify them before they can use Looso.
@@ -263,11 +340,51 @@ describe.skipIf(!enabled)("workflows (database)", async () => {
     const convo = await messaging.startDirectConversation(customer, worker.id);
     await messaging.sendMessage(customer, convo, "Hello, are you available tomorrow?");
     expect(await messaging.unreadMessageCount(worker.id)).toBe(1);
-    const msgs = await messaging.getMessages(worker.id, convo);
+    // Before the worker opens the chat, the customer sees "sent", not "seen".
+    const sentAt = (await db.message.findFirstOrThrow({ where: { conversationId: convo } })).createdAt;
+    const before = (await messaging.chatState(customer, convo)).otherReadAt;
+    expect(!before || before < sentAt).toBe(true);
+    const msgs = await messaging.getMessages(worker, convo);
     expect(msgs.map((m) => m.body)).toEqual(["Hello, are you available tomorrow?"]);
     expect(await messaging.unreadMessageCount(worker.id)).toBe(0);
-    await expect(messaging.getMessages(stranger.id, convo)).rejects.toThrow();
+    // Read receipt + typing indicator.
+    expect((await messaging.chatState(customer, convo)).otherReadAt!.getTime()).toBeGreaterThanOrEqual(sentAt.getTime());
+    await messaging.setTyping(worker, convo);
+    expect((await messaging.chatState(customer, convo)).typing).toBe(true);
+    expect((await messaging.chatState(worker, convo)).typing).toBe(false);
+    // Strangers can neither read nor write.
+    await expect(messaging.getMessages(stranger, convo)).rejects.toThrow();
     await expect(messaging.sendMessage(stranger, convo, "hi")).rejects.toThrow();
+    await expect(messaging.sendMessage(customer, convo, "   ")).rejects.toThrow(/message or attach/);
+  });
+
+  it("support chat: any member (even pending) talks to staff; others cannot see it", async () => {
+    const pendingId = await register("CUSTOMER"); // not approved yet
+    const member = await sessionUser(pendingId);
+    const moderator = await staff("MODERATOR");
+    const stranger = await activeCustomer();
+    const convo = await messaging.getOrCreateSupportConversation(member);
+    expect(await messaging.getOrCreateSupportConversation(member)).toBe(convo); // one per member
+    await messaging.sendMessage(member, convo, "When will my account be approved?");
+
+    const inbox = await messaging.listSupportConversations("OPEN");
+    const row = inbox.find((c) => c.id === convo)!;
+    expect(row.unread).toBe(1);
+    expect(row.owner?.id).toBe(member.id);
+
+    await expect(messaging.getMessages(stranger, convo)).rejects.toThrow();
+    const seen = await messaging.getMessages(moderator, convo); // staff reading marks it read for staff
+    expect(seen).toHaveLength(1);
+    expect((await messaging.listSupportConversations("OPEN")).find((c) => c.id === convo)!.unread).toBe(0);
+
+    await messaging.sendMessage(moderator, convo, "We are reviewing it today.");
+    expect(await db.notification.count({ where: { userId: member.id, type: "MESSAGE", link: "/support/chat" } })).toBe(1);
+    expect((await messaging.getMessages(member, convo)).map((m) => m.body)).toEqual(["When will my account be approved?", "We are reviewing it today."]);
+
+    await messaging.setSupportStatus(moderator, convo, "RESOLVED");
+    await expect(messaging.setSupportStatus(stranger, convo, "OPEN")).rejects.toThrow();
+    await messaging.sendMessage(member, convo, "One more question"); // writing again reopens it
+    expect((await db.conversation.findUniqueOrThrow({ where: { id: convo } })).supportStatus).toBe("OPEN");
   });
 
   it("private files are not readable by other users", async () => {

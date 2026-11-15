@@ -20,6 +20,7 @@ export function navFor(roles: Role[]): NavGroup[] {
   const common: NavItem[] = [
     { href: "/dashboard/messages", label: "Messages", icon: "message", badge: "messages" },
     { href: "/dashboard/notifications", label: "Notifications", icon: "bell", badge: "notifications" },
+    { href: "/support/chat", label: "Chat with support", icon: "headphones" },
     { href: "/dashboard/settings", label: "Settings", icon: "settings" },
   ];
 
@@ -64,6 +65,7 @@ export function navFor(roles: Role[]): NavGroup[] {
   if (isStaff(roles)) {
     const admin: (NavItem & { perm: Permission })[] = [
       { href: "/admin", label: "Overview", icon: "chart", perm: "admin.access" },
+      { href: "/admin/support", label: "Support chat", icon: "message", perm: "support.chat" },
       { href: "/admin/verifications", label: "Verifications", icon: "badge", perm: "verifications.review" },
       { href: "/admin/payments", label: "Payments", icon: "wallet", perm: "payments.review" },
       { href: "/admin/users", label: "Users", icon: "users", perm: "users.view" },

@@ -17,9 +17,13 @@ export const workerUserSelect = {
   id: true,
   fullName: true,
   isDemo: true,
+  createdAt: true,
   profile: { select: { avatarFileId: true } },
   verifications: { where: { status: "APPROVED", companyId: null }, select: { id: true }, take: 1 },
 } satisfies Prisma.UserSelect;
+
+export const WORKER_SORTS = ["best", "rating", "reviews", "jobs", "price", "newest"] as const;
+export type WorkerSort = (typeof WORKER_SORTS)[number];
 
 export interface WorkerSearch {
   q?: string;
@@ -27,9 +31,25 @@ export interface WorkerSearch {
   location?: string;
   minRating?: number;
   available?: boolean;
+  verified?: boolean;
+  hasReviews?: boolean;
   maxPrice?: number;
+  sort?: WorkerSort;
   page?: number;
 }
+
+/**
+ * "Best match" uses the ranking score (lib/domain/ranking.ts): proven quality and experience
+ * first. The other sorts let customers choose what matters most to them.
+ */
+const ORDER: Record<WorkerSort, Prisma.WorkerProfileOrderByWithRelationInput[]> = {
+  best: [{ rankScore: "desc" }, { completedCount: "desc" }, { updatedAt: "desc" }],
+  rating: [{ ratingAverage: "desc" }, { ratingCount: "desc" }, { rankScore: "desc" }],
+  reviews: [{ ratingCount: "desc" }, { ratingAverage: "desc" }],
+  jobs: [{ completedCount: "desc" }, { rankScore: "desc" }],
+  price: [{ priceMinMinor: "asc" }, { rankScore: "desc" }],
+  newest: [{ createdAt: "desc" }],
+};
 
 export async function searchWorkers(s: WorkerSearch, pageSize = 12) {
   const and: Prisma.WorkerProfileWhereInput[] = [publicWorkerWhere()];
@@ -47,6 +67,8 @@ export async function searchWorkers(s: WorkerSearch, pageSize = 12) {
   if (s.location) and.push({ areas: { some: { OR: [{ location: { slug: s.location } }, { location: { parent: { slug: s.location } } }] } } });
   if (s.minRating) and.push({ ratingAverage: { gte: s.minRating } });
   if (s.available) and.push({ availability: "AVAILABLE" });
+  if (s.verified) and.push({ user: { verifications: { some: { status: "APPROVED", companyId: null } } } });
+  if (s.hasReviews) and.push({ ratingCount: { gt: 0 } });
   if (s.maxPrice) and.push({ OR: [{ priceMinMinor: null }, { priceMinMinor: { lte: s.maxPrice } }] });
   const where: Prisma.WorkerProfileWhereInput = { AND: and };
   const page = Math.max(1, s.page ?? 1);
@@ -59,7 +81,7 @@ export async function searchWorkers(s: WorkerSearch, pageSize = 12) {
         services: { where: { active: true }, include: { category: true }, take: 3 },
         areas: { include: { location: true }, take: 3 },
       },
-      orderBy: [{ ratingAverage: "desc" }, { completedCount: "desc" }, { updatedAt: "desc" }],
+      orderBy: ORDER[s.sort ?? "best"],
       skip: (page - 1) * pageSize,
       take: pageSize,
     }),

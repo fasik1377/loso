@@ -137,6 +137,7 @@ async function AccountStatusPageContent() {
       )}
 
       <div className="mt-10 flex flex-wrap gap-4 text-sm">
+        <Link href="/support/chat" className="font-semibold text-brand hover:underline">Chat with Looso Support</Link>
         <Link href="/help" className="text-brand hover:underline">Help center</Link>
         <Link href="/contact" className="text-brand hover:underline">Contact support</Link>
         <form action={logoutAction}><button className="text-muted hover:text-ink">Sign out</button></form>

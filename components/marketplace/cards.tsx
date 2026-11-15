@@ -1,6 +1,8 @@
 import Link from "next/link";
-import { Briefcase, Building2, Clock, MapPin } from "lucide-react";
-import { Avatar, Badge, Card } from "@/components/ui/primitives";
+import { Briefcase, Building2, Clock, MapPin, Sparkles } from "lucide-react";
+import { Avatar, Badge, Card, cx } from "@/components/ui/primitives";
+import { workerBadges } from "@/lib/domain/ranking";
+import { WorkerBadges } from "./worker-badges";
 import { Rating, VerifiedBadge } from "@/components/ui/status";
 import { formatRange } from "@/lib/money";
 import { formatDate, humanize, timeAgo } from "@/lib/format";
@@ -68,20 +70,31 @@ export interface WorkerCardData {
   ratingAverage: number | null;
   ratingCount: number;
   completedCount: number;
+  recommendCount?: number | null;
   priceMinMinor: number | null;
   priceMaxMinor: number | null;
   currency: string;
   pricingMethod: string;
-  user: { id: string; fullName: string; isDemo: boolean; profile: { avatarFileId: string | null } | null; verifications: { id: string }[] };
+  user: { id: string; fullName: string; isDemo: boolean; createdAt: Date; profile: { avatarFileId: string | null } | null; verifications: { id: string }[] };
   services: { id: string; title: string; category: { name: string } }[];
   areas: { location: { name: string } }[];
 }
 
-export function WorkerCard({ worker }: { worker: WorkerCardData }) {
+/**
+ * Worker card. `pick` (1–3) marks a top pick from the ranking: it gets a ribbon and a gold frame
+ * so the best workers stand out and are easy to choose.
+ */
+export function WorkerCard({ worker, pick }: { worker: WorkerCardData; pick?: number }) {
   const avg = worker.ratingAverage;
   const price = formatRange(worker.priceMinMinor, worker.priceMaxMinor, worker.currency);
+  const badges = workerBadges({ ratingAverage: worker.ratingAverage, ratingCount: worker.ratingCount, completedCount: worker.completedCount, recommendCount: worker.recommendCount ?? 0, joinedAt: worker.user.createdAt });
   return (
-    <Card className="relative flex flex-col p-5 transition-all hover:-translate-y-0.5 hover:border-brand/30 hover:shadow-lg">
+    <Card className={cx("relative flex flex-col p-5 transition-all hover:-translate-y-0.5 hover:shadow-lg", pick ? "animate-pop-in border-gold/70 shadow-md shadow-gold/10 ring-1 ring-gold/30" : "hover:border-brand/30")}>
+      {pick && (
+        <span className="absolute -top-2.5 left-4 inline-flex items-center gap-1 rounded-full bg-gold px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-on-gold shadow-sm">
+          <Sparkles className="h-3 w-3" aria-hidden="true" /> {pick === 1 ? "Best match" : `Top pick #${pick}`}
+        </span>
+      )}
       <div className="flex items-start gap-3">
         <Avatar name={worker.user.fullName} src={fileUrl(worker.user.profile?.avatarFileId)} size={52} />
         <div className="min-w-0 flex-1">
@@ -94,6 +107,7 @@ export function WorkerCard({ worker }: { worker: WorkerCardData }) {
           <div className="mt-1 flex items-center gap-2">
             <Rating average={avg} count={worker.ratingCount} />
           </div>
+          <WorkerBadges badges={badges} max={2} className="mt-2" />
         </div>
       </div>
       <div className="mt-4 flex flex-wrap gap-1.5">

@@ -16,9 +16,11 @@ import { formatPhone } from "@/lib/phone";
 import { str } from "@/lib/search-params";
 import { openServiceChatAction } from "@/lib/actions/member";
 import { Alert, Button, Card, CardBody, PageHeader } from "@/components/ui/primitives";
-import { StatusBadge, Stars } from "@/components/ui/status";
+import { StatusBadge } from "@/components/ui/status";
 import { ReportButton } from "@/components/marketplace/report-button";
 import { RequestActions, ReviewForm } from "./request-actions";
+import { ReviewCard } from "@/components/reviews/review-card";
+import { ReviewReplyForm } from "@/components/reviews/reply-form";
 
 export const metadata: Metadata = { title: "Service request" };
 
@@ -91,19 +93,19 @@ export default async function ServiceRequestDetailPage({ params, searchParams }:
 
           {req.review ? (
             <Card>
-              <CardBody>
-                <h2 className="font-semibold text-ink">Review</h2>
-                <div className="mt-2"><Stars value={req.review.rating} /></div>
-                {req.review.comment && <p className="mt-1 text-sm">{req.review.comment}</p>}
-                {req.review.status === "HIDDEN" && <p className="mt-1 text-xs text-muted">This review was hidden by a moderator.</p>}
+              <CardBody className="space-y-3">
+                <h2 className="font-semibold text-ink">{role === "customer" ? "Your review" : "The customer's review"}</h2>
+                <ReviewCard review={req.review} workerName={req.worker.fullName} />
+                {req.review.status === "HIDDEN" && <p className="text-xs text-muted">This review was hidden by a moderator.</p>}
+                {role === "worker" && req.review.status === "VISIBLE" && <ReviewReplyForm reviewId={req.review.id} existing={req.review.workerReply} />}
               </CardBody>
             </Card>
           ) : reviewOk ? (
-            <Card>
+            <Card className="border-gold/60 ring-2 ring-gold/20">
               <CardBody>
-                <h2 className="font-semibold text-ink">Rate this service</h2>
-                <p className="mb-3 text-sm text-muted">Your review is public and can be submitted once.</p>
-                <ReviewForm serviceRequestId={req.id} />
+                <h2 className="font-display text-xl font-bold text-ink">How did {req.worker.fullName} do?</h2>
+                <p className="mb-4 text-sm text-muted">Rate the work and the worker. Your review is public, can be written once, and helps the best workers rise to the top on Looso.</p>
+                <ReviewForm serviceRequestId={req.id} workerName={req.worker.fullName.split(" ")[0]} />
               </CardBody>
             </Card>
           ) : null}

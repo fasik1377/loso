@@ -10,6 +10,7 @@ import {
   FileCheck2,
   LifeBuoy,
   Mail,
+  MessageCircle,
   Phone,
   ShieldAlert,
   UserCheck,
@@ -57,7 +58,10 @@ async function SupportPageContent({ searchParams }: PageProps<"/support">) {
           <h1 className="mt-5 animate-fade-up font-display text-4xl font-extrabold tracking-tight sm:text-5xl">{s.heading}</h1>
           <p className="mx-auto mt-3 max-w-xl animate-fade-up text-white/75 [animation-delay:100ms]">{s.intro}</p>
           <div className="mt-6 flex animate-fade-up flex-wrap justify-center gap-3 [animation-delay:180ms]">
-            <ButtonLink href="#contact-support" variant="gold">
+            <ButtonLink href="/support/chat" variant="gold">
+              <MessageCircle className="h-4 w-4" aria-hidden="true" /> {s.chatButton}
+            </ButtonLink>
+            <ButtonLink href="#contact-support" className="bg-white/10 text-white ring-1 ring-white/25 hover:bg-white/20">
               {s.contactTitle} <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </ButtonLink>
             <ButtonLink href="/account-status" className="bg-white/10 text-white ring-1 ring-white/25 hover:bg-white/20">

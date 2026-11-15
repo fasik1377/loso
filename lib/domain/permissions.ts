@@ -19,6 +19,7 @@ export const PERMISSIONS = [
   "settings.manage",
   "audit.view",
   "data.export",
+  "support.chat", // answer members in the support inbox
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -38,8 +39,9 @@ const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     "ads.manage",
     "audit.view",
     "data.export",
+    "support.chat",
   ],
-  MODERATOR: ["admin.access", "users.view", "verifications.review", "content.moderate", "reports.handle"],
+  MODERATOR: ["admin.access", "users.view", "verifications.review", "content.moderate", "reports.handle", "support.chat"],
   WORKER: [],
   CUSTOMER: [],
   EMPLOYER: [],

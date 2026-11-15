@@ -5,13 +5,13 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { AppError, notFound, type ActionResult } from "@/lib/errors";
-import { assertActive, assertRole } from "@/lib/auth/guards";
+import { assertActive, assertRole, assertUser } from "@/lib/auth/guards";
 import { rateLimit } from "@/lib/rate-limit";
 import { formFile, formFiles, saveUpload } from "@/lib/services/files";
 import { updateProfile, updateWorkerProfile, upsertWorkerService, removeWorkerService } from "@/lib/services/workers";
 import { applyToJob, startApplicationConversation, withdrawApplication } from "@/lib/services/jobs";
-import { createReview, createServiceRequest, openServiceConversation, transitionServiceRequest } from "@/lib/services/service-requests";
-import { sendMessage, startDirectConversation } from "@/lib/services/messaging";
+import { createReview, createServiceRequest, openServiceConversation, replyToReview, transitionServiceRequest } from "@/lib/services/service-requests";
+import { chatAccess, sendMessage, startDirectConversation } from "@/lib/services/messaging";
 import { createReport } from "@/lib/services/moderation";
 import { createCompanyReview } from "@/lib/services/companies";
 import type { ServiceRequestAction } from "@/lib/domain/service-request";
@@ -23,6 +23,7 @@ import {
   formToObject,
   profileSchema,
   reportSchema,
+  reviewReplySchema,
   reviewSchema,
   serviceRequestSchema,
   workerProfileSchema,
@@ -230,12 +231,48 @@ export async function contactUserAction(form: FormData): Promise<void> {
   redirect(`/dashboard/messages/${id}`);
 }
 
-export async function sendMessageAction(conversationId: string, body: string) {
-  const user = await assertActive();
-  await rateLimit(`msg:${user.id}`, 60, 60);
-  const text = z.string().trim().min(1).max(2000).parse(body);
-  const m = await sendMessage(user, conversationId, text);
-  return { ...m, createdAt: m.createdAt.toISOString(), hiddenAt: null };
+export interface ChatMessageDTO {
+  id: string;
+  senderId: string;
+  body: string;
+  attachmentFileId: string | null;
+  createdAt: string;
+  hidden: boolean;
+}
+
+/**
+ * Sends a chat message with optional photo. Works in direct chats, in a member's support chat
+ * (any account status) and for staff answering support. Access is checked before any upload.
+ */
+export async function sendChatMessageAction(form: FormData): Promise<{ ok: true; message: ChatMessageDTO } | { ok: false; error: string }> {
+  try {
+    const user = await assertUser();
+    await rateLimit(`msg:${user.id}`, 60, 60);
+    const conversationId = z.string().min(1).max(40).parse(form.get("conversationId"));
+    const body = z.string().max(2000, "Messages can be up to 2000 characters.").parse(String(form.get("body") ?? ""));
+    await chatAccess(user, conversationId);
+    const photo = formFile(form, "photo");
+    if (photo) await rateLimit(`chatphoto:${user.id}`, 20, 60 * 60);
+    const fileId = photo ? await saveUpload(photo, "CHAT_ATTACHMENT", user.id) : null;
+    const m = await sendMessage(user, conversationId, body, fileId);
+    return { ok: true, message: { id: m.id, senderId: m.senderId, body: m.body, attachmentFileId: m.attachmentFileId, createdAt: m.createdAt.toISOString(), hidden: false } };
+  } catch (e) {
+    return { ok: false, error: e instanceof AppError ? e.message : e instanceof z.ZodError ? (e.issues[0]?.message ?? "Invalid message.") : "Message not sent. Please try again." };
+  }
+}
+
+/** The reviewed worker replies publicly to a review. */
+export async function replyToReviewAction(_: ActionResult | null, form: FormData): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await assertActive();
+    await rateLimit(`reviewreply:${user.id}`, 20, 60 * 60);
+    const parsed = reviewReplySchema.safeParse(formToObject(form));
+    if (!parsed.success) return invalid(parsed.error);
+    await replyToReview(user, parsed.data);
+    revalidatePath("/dashboard/reviews");
+    revalidatePath(`/workers/${user.id}`);
+    return { ok: true, message: "Your reply is published." };
+  });
 }
 
 // ─── Reports ─────────────────────────────────────────────────────────────────

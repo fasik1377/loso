@@ -12,14 +12,15 @@ import { activateUser, reviewRegistrationPayment, reviewVerification, setAccount
 import { createPasswordReset } from "@/lib/services/auth";
 import { createStaffJob, moderateJob } from "@/lib/services/jobs";
 import { moderateReview } from "@/lib/services/service-requests";
-import { createStaffAdvertisement, moderateAdvertisement } from "@/lib/services/ads";
+import { createStaffAdvertisement, deleteAdvertisement, moderateAdvertisement, updateStaffAdvertisement } from "@/lib/services/ads";
 import { moderateCompanyReview } from "@/lib/services/companies";
+import { setSupportStatus } from "@/lib/services/messaging";
 import { formFile, saveUpload } from "@/lib/services/files";
 import { redirect } from "next/navigation";
 import { hideReportedMessage, resolveReport } from "@/lib/services/moderation";
 import { getSettings, settingsSchema } from "@/lib/settings";
 import { appUrl } from "@/lib/config";
-import { categorySchema, formToObject, jobSchema, staffAdvertisementSchema, type JobInput } from "@/lib/validation/schemas";
+import { categorySchema, formToObject, jobSchema, staffAdvertisementSchema, staffAdvertisementUpdateSchema, type JobInput } from "@/lib/validation/schemas";
 import { invalid, safeAction } from "./safe";
 
 const note = (form: FormData) => String(form.get("note") ?? "").trim().slice(0, 1000) || undefined;
@@ -163,6 +164,44 @@ export async function createStaffAdAction(_: ActionResult | null, form: FormData
     revalidatePath("/admin/advertisements");
     revalidatePath("/");
     redirect("/admin/advertisements?created=1");
+  });
+}
+
+/** Admin edits an advertisement (text, link, banner, dates, placements, sponsored job). */
+export async function updateStaffAdAction(_: ActionResult | null, form: FormData): Promise<ActionResult> {
+  return safeAction(async () => {
+    const actor = await assertPermission("ads.manage");
+    const adId = z.string().min(1).max(40).parse(form.get("id"));
+    const parsed = staffAdvertisementUpdateSchema.safeParse(formToObject(form, ["slots"]));
+    if (!parsed.success) return invalid(parsed.error);
+    const upload = formFile(form, "image");
+    const newFileId = upload ? await saveUpload(upload, "AD_BANNER", actor.id) : null;
+    await updateStaffAdvertisement(actor, adId, parsed.data, { newFileId, remove: form.get("removeImage") === "1" });
+    revalidatePath("/admin/advertisements");
+    revalidatePath("/");
+    redirect("/admin/advertisements?updated=1");
+  });
+}
+
+/** Admin permanently deletes an advertisement. */
+export async function deleteAdAction(_: ActionResult | null, form: FormData): Promise<ActionResult> {
+  return safeAction(async () => {
+    const actor = await assertPermission("ads.manage");
+    await deleteAdvertisement(actor, id(form));
+    revalidatePath("/admin/advertisements");
+    revalidatePath("/");
+    redirect("/admin/advertisements?deleted=1");
+  });
+}
+
+/** Staff mark a support chat resolved, or reopen it. */
+export async function setSupportStatusAction(_: ActionResult | null, form: FormData): Promise<ActionResult> {
+  return safeAction(async () => {
+    const actor = await assertPermission("support.chat");
+    const status = z.enum(["OPEN", "RESOLVED"]).parse(form.get("status"));
+    await setSupportStatus(actor, id(form), status);
+    revalidatePath("/admin/support");
+    return { ok: true, message: status === "RESOLVED" ? "Marked as resolved." : "Chat reopened." };
   });
 }
 

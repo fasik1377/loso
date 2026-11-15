@@ -229,7 +229,22 @@ export const en = {
     "helpButton": "Help center",
     "fullGuide": "See the full guide"
   },
+  ads: {
+    "carouselLabel": "Advertisements",
+    "sponsored": "Sponsored",
+    "viewJob": "View job",
+    "learnMore": "Learn more",
+    "previous": "Previous advertisement",
+    "next": "Next advertisement",
+    "goTo": "Show advertisement",
+    "pause": "Pause slideshow",
+    "play": "Play slideshow",
+    "houseTitle": "Advertise your business on Looso",
+    "houseText": "Reach job seekers, workers and customers across Hawassa.",
+    "houseCta": "Contact us"
+  },
   support: {
+    chatButton: "Chat with us",
     "heading": "How can we help you?",
     "intro": "Get quick answers, or send our team a message. We read every request.",
     "topicsTitle": "Choose a topic",

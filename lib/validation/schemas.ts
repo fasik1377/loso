@@ -229,10 +229,25 @@ export const serviceRequestSchema = z.object({
 });
 export type ServiceRequestInput = z.input<typeof serviceRequestSchema>;
 
+/** Optional 1–5 detail rating (empty = not answered). */
+const optionalStars = z.preprocess((v) => (v === "" || v == null ? undefined : v), z.coerce.number().int().min(1).max(5).optional());
+
 export const reviewSchema = z.object({
   serviceRequestId: z.string().min(1).max(40),
   rating: z.coerce.number().int().min(1, "Choose a rating").max(5),
   comment: optionalText(1000),
+  qualityRating: optionalStars,
+  punctualityRating: optionalStars,
+  communicationRating: optionalStars,
+  valueRating: optionalStars,
+  /** "yes" / "no" / not answered */
+  recommend: z.preprocess((v) => (v === "yes" ? true : v === "no" ? false : undefined), z.boolean().optional()),
+});
+
+/** The reviewed worker's public reply to a review. */
+export const reviewReplySchema = z.object({
+  reviewId: z.string().min(1).max(40),
+  reply: trimmed(600).min(2, "Write a short reply"),
 });
 
 export const companyReviewSchema = z.object({
@@ -267,23 +282,32 @@ export const advertisementSchema = z
   })
   .refine((d) => d.endsAt > d.startsAt, { path: ["endsAt"], message: "End date must be after the start date" });
 
+/** Ad content shared by "post" and "edit" (admin). */
+const staffAdContent = z.object({
+  jobId: optionalText(40),
+  businessName: z.string().trim().max(120).default(""),
+  contactPhone: optionalText(30),
+  contactEmail: optionalEmail,
+  title: trimmed(80).min(3, "Enter a headline"),
+  body: optionalText(200),
+  destinationUrl: optionalText(300),
+  startsAt: z.string().min(1, "Choose a start date").transform((v) => new Date(`${v}T00:00:00`)),
+  endsAt: z.string().min(1, "Choose an end date").transform((v) => new Date(`${v}T23:59:59`)),
+  slots: z.array(z.enum(["HOME", "JOBS", "SERVICES", "WORKER_PROFILE"])).min(1, "Choose at least one placement"),
+});
+
 /** Admin-posted paid ad (optionally promoting a published job). charge is in ETB, stored as minor units. */
-export const staffAdvertisementSchema = z
-  .object({
-    jobId: optionalText(40),
-    businessName: z.string().trim().max(120).default(""),
-    contactPhone: optionalText(30),
-    contactEmail: optionalEmail,
-    title: trimmed(80).min(3, "Enter a headline"),
-    body: optionalText(200),
-    destinationUrl: optionalText(300),
-    startsAt: z.string().min(1, "Choose a start date").transform((v) => new Date(`${v}T00:00:00`)),
-    endsAt: z.string().min(1, "Choose an end date").transform((v) => new Date(`${v}T23:59:59`)),
-    slots: z.array(z.enum(["HOME", "JOBS", "SERVICES", "WORKER_PROFILE"])).min(1, "Choose at least one placement"),
+export const staffAdvertisementSchema = staffAdContent
+  .extend({
     charge: z.coerce.number().min(0, "Enter 0 or more").max(10_000_000).transform((n) => Math.round(n * 100)),
     paymentMethod: z.enum(["bank_transfer", "telebirr_transfer", "cash_office"]),
     paymentReference: optionalText(64).pipe(z.string().regex(/^[A-Za-z0-9-_/]+$/, "Use only letters, numbers, - _ /").optional()),
   })
+  .refine((d) => d.endsAt > d.startsAt, { path: ["endsAt"], message: "End date must be after the start date" })
+  .refine((d) => d.jobId || d.businessName, { path: ["businessName"], message: "Enter the advertiser's business name or choose a job" });
+
+/** Admin edits an existing ad. The recorded fee/payment is a financial record and is not editable. */
+export const staffAdvertisementUpdateSchema = staffAdContent
   .refine((d) => d.endsAt > d.startsAt, { path: ["endsAt"], message: "End date must be after the start date" })
   .refine((d) => d.jobId || d.businessName, { path: ["businessName"], message: "Enter the advertiser's business name or choose a job" });
 

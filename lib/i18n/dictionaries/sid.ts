@@ -226,7 +226,22 @@ export const sid: Dictionary = {
     view: "La'i",
     close: "Cufi",
   },
+  ads: {
+    "carouselLabel": "Egensiisa",
+    "sponsored": "Qooxxeessamino",
+    "viewJob": "Loosa la'i",
+    "learnMore": "Roore egeni",
+    "previous": "Albaanni noo egensiisa",
+    "next": "Aantanno egensiisa",
+    "goTo": "Egensiisa leellishi",
+    "pause": "Shiqishsha uurrisi",
+    "play": "Shiqishsha hanafi",
+    "houseTitle": "Daddalakki Loosi aana egensiisi",
+    "houseText": "Hawaasa giddo loosa hasaano, loosaano nna maamileewa gaangi.",
+    "houseCta": "Xaadisiisi"
+  },
   support: {
+    chatButton: "Nunino hasaawi",
     heading: "Hattoo kaa'lineemmohe?",
     intro: "Ariinni dawaabba afi'ri, woy gaameessinkeera sokka soy. Mittu mittunku xaaxo nabbawineemmo.",
     topicsTitle: "Umo doori",

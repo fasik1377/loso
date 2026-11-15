@@ -8,10 +8,11 @@ import { notify } from "@/lib/notifications";
 import { sanitizeDestinationUrl } from "@/lib/domain/ads";
 import type { AdPlacementSlot } from "@/lib/generated/prisma";
 import type { SessionUser } from "@/lib/auth/session";
-import type { advertisementSchema, staffAdvertisementSchema } from "@/lib/validation/schemas";
+import type { advertisementSchema, staffAdvertisementSchema, staffAdvertisementUpdateSchema } from "@/lib/validation/schemas";
 
 type AdData = z.output<typeof advertisementSchema>;
 type StaffAdData = z.output<typeof staffAdvertisementSchema>;
+type StaffAdUpdate = z.output<typeof staffAdvertisementUpdateSchema>;
 
 export async function createAdvertisement(user: SessionUser, d: AdData, imageFileId: string | null) {
   const destinationUrl = d.destinationUrl ? sanitizeDestinationUrl(d.destinationUrl) : null;
@@ -100,6 +101,65 @@ export async function createStaffAdvertisement(actor: SessionUser, d: StaffAdDat
     }
     return ad;
   });
+}
+
+/**
+ * Staff edit any advertisement: text, link, banner, dates, placements and the sponsored job.
+ * The recorded fee and payment are financial records and are never changed here.
+ */
+export async function updateStaffAdvertisement(
+  actor: SessionUser,
+  adId: string,
+  d: StaffAdUpdate,
+  image: { newFileId: string | null; remove: boolean },
+) {
+  const ad = await db.advertisement.findUnique({ where: { id: adId } });
+  if (!ad) throw notFound("This advertisement no longer exists.");
+  const destinationUrl = d.destinationUrl ? sanitizeDestinationUrl(d.destinationUrl) : null;
+  if (d.destinationUrl && !destinationUrl) throw new AppError("The destination must be a valid http(s) link.");
+  const job = d.jobId ? await db.job.findUnique({ where: { id: d.jobId }, include: { company: true } }) : null;
+  if (d.jobId && !job) throw notFound("The selected job no longer exists.");
+  // A newly chosen job must be live; an already-sponsored job may stay attached.
+  if (job && job.id !== ad.jobId && job.status !== "PUBLISHED") throw conflict("Only published jobs can be sponsored.");
+
+  const imageFileId = image.newFileId ?? (image.remove ? null : ad.imageFileId);
+  await db.$transaction(async (tx) => {
+    await tx.advertisement.update({
+      where: { id: adId },
+      data: {
+        ownerId: job && job.id !== ad.jobId ? job.company.ownerId : ad.ownerId,
+        businessName: d.businessName || job?.company.name || ad.businessName,
+        contactPhone: d.contactPhone ?? null,
+        contactEmail: d.contactEmail ?? null,
+        title: d.title,
+        body: d.body ?? null,
+        destinationUrl,
+        imageFileId,
+        jobId: job?.id ?? null,
+        companyId: job?.companyId ?? null,
+        startsAt: d.startsAt,
+        endsAt: d.endsAt,
+      },
+    });
+    await tx.advertisementPlacement.deleteMany({ where: { advertisementId: adId } });
+    await tx.advertisementPlacement.createMany({ data: d.slots.map((slot) => ({ advertisementId: adId, slot })) });
+    await audit({ actorId: actor.id, action: "ad.update", entityType: "Advertisement", entityId: adId, metadata: { title: d.title } }, tx);
+  });
+}
+
+/**
+ * Permanently removes an advertisement (its placements and click/impression stats go with it).
+ * Any recorded payment is kept for the accounts; it simply loses the link to the ad.
+ */
+export async function deleteAdvertisement(actor: SessionUser, adId: string) {
+  const ad = await db.advertisement.findUnique({ where: { id: adId }, select: { id: true, title: true, ownerId: true, chargeMinor: true } });
+  if (!ad) throw notFound("This advertisement no longer exists.");
+  // On MongoDB, Prisma emulates the cascades (placements, events) itself, so the delete runs on its own.
+  await db.advertisement.delete({ where: { id: adId } });
+  await audit({ actorId: actor.id, action: "ad.delete", entityType: "Advertisement", entityId: adId, metadata: { title: ad.title, chargeMinor: ad.chargeMinor ?? 0 } });
+  if (ad.ownerId !== actor.id) {
+    await notify({ userId: ad.ownerId, type: "ADVERTISEMENT", title: `Your advertisement "${ad.title}" was removed`, link: "/employer/advertisements" });
+  }
 }
 
 export async function ownerSetAdPaused(user: SessionUser, adId: string, paused: boolean) {

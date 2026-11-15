@@ -104,6 +104,7 @@ from the user detail page.
 | `npm run db:push` | `prisma db push` — sync collections and indexes to MongoDB |
 | `npm run db:seed` | Seed reference (and optionally demo) data |
 | `npm run admin:create` | Bootstrap a super admin |
+| `npm run rank:recompute` | Recompute every worker's rating aggregates and ranking score |
 
 ## Key workflows and rules
 
@@ -136,9 +137,23 @@ visible reviews. Moderators can hide reviews (audited), which recomputes the ave
 Employers and candidates cannot review each other: v1 has no public employer/candidate feedback,
 to avoid retaliation. Disputes go through reports.
 
-**Messaging** — persisted 1:1 conversations, optionally linked to a service request or application.
-Participant checks apply to every read and write. New messages arrive by **polling every 4 seconds**;
-there is no realtime provider. Moderators can see and hide only messages that were reported.
+**Messaging** — persisted 1:1 conversations, optionally linked to a service request or application,
+with photos (private to the conversation), read receipts ("seen"), a typing indicator, quick replies
+and emoji. Participant checks apply to every read and write. New messages arrive by **polling every
+3 seconds**; there is no realtime provider. Moderators can see and hide only messages that were reported.
+
+**Support chat** — every signed-in member (including accounts still waiting for approval) can chat
+with the Looso team at `/support/chat`. Staff with the `support.chat` permission (admins and
+moderators) answer from **Admin → Support chat**, mark chats resolved, and see a "Support chats
+waiting" queue on the admin overview. Staff replies notify the member.
+
+**Ranking ("best workers pop up")** — `lib/domain/ranking.ts` scores each worker 0–100 from a
+Bayesian (shrunk) rating that weighs recent and commented reviews more, the number of reviews and
+completed jobs (diminishing returns), the share of customers who would hire them again, and identity
+verification. The score orders "Best match" search results, the homepage and the top-rated popup;
+badges (Top rated, Rising star, Most hired, Highly recommended) need real evidence. Reviews include
+optional quality / punctuality / communication / value ratings, "would hire again", and a public reply
+from the worker. Recompute all scores with `npm run rank:recompute`.
 
 **Contact & calls** — phone numbers are never public. Each user picks Hidden / Connections only /
 Any signed-in user. Calls are plain `tel:` links shown only when allowed. In-app chat is always

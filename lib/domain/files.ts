@@ -16,6 +16,7 @@ export const UPLOAD_RULES: Record<FilePurpose, { mimes: AllowedMime[]; maxBytes:
   PAYMENT_PROOF: { mimes: ["image/jpeg", "image/png", "application/pdf"], maxBytes: 5 * MB, visibility: "PRIVATE" },
   RESUME: { mimes: ["application/pdf"], maxBytes: 5 * MB, visibility: "PRIVATE" },
   SERVICE_REQUEST_PHOTO: { mimes: ["image/jpeg", "image/png", "image/webp"], maxBytes: 4 * MB, visibility: "PRIVATE" },
+  CHAT_ATTACHMENT: { mimes: ["image/jpeg", "image/png", "image/webp"], maxBytes: 5 * MB, visibility: "PRIVATE" },
 };
 
 /**

@@ -48,14 +48,15 @@ export async function moderateCompanyReview(actor: SessionUser, reviewId: string
 }
 
 /**
- * Spotlight: the best-rated verified workers and companies. Ranked only by real ratings
- * (minimum review count), never by demo data or paid placement.
+ * Spotlight: the best workers and companies. Workers are ordered by the ranking score
+ * (lib/domain/ranking.ts: shrunk rating, reviews, completed jobs, would-hire-again, verification);
+ * only real reviews count, never demo data or paid placement.
  */
 export async function topRated(limit = 6) {
   const [workers, companies] = await Promise.all([
     db.workerProfile.findMany({
       where: { offersServices: true, ratingCount: { gte: 1 }, user: { status: "ACTIVE", isDemo: false } },
-      orderBy: [{ ratingAverage: "desc" }, { ratingCount: "desc" }, { completedCount: "desc" }],
+      orderBy: [{ rankScore: "desc" }, { ratingAverage: "desc" }, { ratingCount: "desc" }],
       take: limit,
       include: {
         user: { select: { id: true, fullName: true, profile: { select: { avatarFileId: true } } } },

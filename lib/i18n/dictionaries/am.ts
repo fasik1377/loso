@@ -234,7 +234,22 @@ export const am: Dictionary = {
     "helpButton": "የእገዛ ማዕከል",
     "fullGuide": "ሙሉ መመሪያውን ይመልከቱ"
   },
+  ads: {
+    "carouselLabel": "ማስታወቂያዎች",
+    "sponsored": "ስፖንሰር የተደረገ",
+    "viewJob": "ስራውን ይመልከቱ",
+    "learnMore": "ተጨማሪ ይወቁ",
+    "previous": "ቀዳሚ ማስታወቂያ",
+    "next": "ቀጣይ ማስታወቂያ",
+    "goTo": "ማስታወቂያ አሳይ",
+    "pause": "ተንሸራታቹን አቁም",
+    "play": "ተንሸራታቹን አጫውት",
+    "houseTitle": "ንግድዎን በሉሶ ያስተዋውቁ",
+    "houseText": "በሀዋሳ ያሉ ስራ ፈላጊዎችን፣ ባለሙያዎችንና ደንበኞችን ይድረሱ።",
+    "houseCta": "ያግኙን"
+  },
   support: {
+    chatButton: "ከእኛ ጋር ይወያዩ",
     "heading": "እንዴት ልንረዳዎ እንችላለን?",
     "intro": "ፈጣን መልሶችን ያግኙ ወይም ለቡድናችን መልዕክት ይላኩ። እያንዳንዱን ጥያቄ እናነባለን።",
     "topicsTitle": "ርዕስ ይምረጡ",

@@ -86,6 +86,13 @@ export async function canReadFile(user: SessionUser | null, fileId: string) {
       });
       return viaRequest > 0 || hasPermission(user.roles, "content.moderate") ? file : null;
     }
+    case "CHAT_ATTACHMENT": {
+      // Photos sent in a chat: only the people in that conversation (and support staff for support chats).
+      const msg = await db.message.findFirst({ where: { attachmentFileId: file.id }, select: { conversation: { select: { kind: true, participants: { select: { userId: true } } } } } });
+      if (!msg) return null;
+      if (msg.conversation.participants.some((p) => p.userId === user.id)) return file;
+      return msg.conversation.kind === "SUPPORT" && hasPermission(user.roles, "support.chat") ? file : null;
+    }
     default:
       return null;
   }

@@ -12,11 +12,14 @@ import { areaLocations } from "@/lib/services/taxonomy";
 import { fileUrl } from "@/lib/services/files";
 import { contactUserAction } from "@/lib/actions/member";
 import { formatRange } from "@/lib/money";
-import { formatDate, humanize } from "@/lib/format";
+import { humanize } from "@/lib/format";
 import { formatPhone } from "@/lib/phone";
 import { AppError } from "@/lib/errors";
 import { Alert, Avatar, Badge, Button, ButtonLink, Card, CardBody, EmptyState } from "@/components/ui/primitives";
-import { Rating, Stars, VerifiedBadge } from "@/components/ui/status";
+import { Rating, VerifiedBadge } from "@/components/ui/status";
+import { ReviewCard, criteriaAverages } from "@/components/reviews/review-card";
+import { WorkerBadges } from "@/components/marketplace/worker-badges";
+import { workerBadges } from "@/lib/domain/ranking";
 import { ReportButton } from "@/components/marketplace/report-button";
 import { AdSlot } from "@/components/marketplace/ad-slot";
 import { ServiceRequestForm } from "./service-request-form";
@@ -41,6 +44,9 @@ async function WorkerProfilePageContent({ params }: PageProps<"/workers/[id]">) 
   const avg = wp.ratingAverage ? Number(wp.ratingAverage) : null;
   const price = formatRange(wp.priceMinMinor, wp.priceMaxMinor, wp.currency);
   const isSelf = viewer?.id === worker.id;
+  const badges = worker.isDemo ? [] : workerBadges({ ...wp, joinedAt: worker.createdAt });
+  const criteria = criteriaAverages(worker.reviewsReceived);
+  const recommendShare = wp.ratingCount > 0 ? Math.round(((wp.recommendCount ?? 0) / wp.ratingCount) * 100) : null;
 
   return (
     <div className="mx-auto grid max-w-6xl gap-6 px-4 py-8 sm:px-6 lg:grid-cols-[1fr_360px]">
@@ -55,6 +61,7 @@ async function WorkerProfilePageContent({ params }: PageProps<"/workers/[id]">) 
                   {worker.isDemo ? <Badge tone="warning">Demo profile</Badge> : isVerified && <VerifiedBadge />}
                 </div>
                 {wp.headline && <p className="mt-1 text-muted">{wp.headline}</p>}
+                <WorkerBadges badges={badges} className="mt-2" />
                 <div className="mt-2 flex flex-wrap items-center gap-4 text-sm">
                   <Rating average={avg} count={wp.ratingCount} />
                   <span className="text-muted">{wp.completedCount} services completed on Looso</span>
@@ -146,21 +153,37 @@ async function WorkerProfilePageContent({ params }: PageProps<"/workers/[id]">) 
             {worker.reviewsReceived.length === 0 ? (
               <EmptyState title="No reviews yet" description="Reviews can only be left by customers after a completed service request." />
             ) : (
-              <ul className="mt-3 divide-y divide-line">
-                {worker.reviewsReceived.map((r) => (
-                  <li key={r.id} className="py-3">
-                    <div className="flex items-center justify-between">
-                      <Stars value={r.rating} />
-                      <span className="text-xs text-muted">{formatDate(r.createdAt)}</span>
-                    </div>
-                    {r.comment && <p className="mt-1 text-sm text-ink/90">{r.comment}</p>}
-                    <p className="mt-1 text-xs text-muted">
-                      {r.author.fullName.split(" ")[0]} · {r.serviceRequest.category.name} · Verified completed request
-                    </p>
-                    {viewer && viewer.id !== r.authorId && <div className="mt-1"><ReportButton targetType="REVIEW" targetId={r.id} label="Report review" /></div>}
-                  </li>
-                ))}
-              </ul>
+              <>
+                {/* Summary: overall, detail ratings and would-hire-again */}
+                <div className="mt-4 grid gap-5 rounded-2xl bg-canvas p-4 sm:grid-cols-[auto_1fr]">
+                  <div className="text-center sm:pr-5 sm:text-left">
+                    <p className="font-display text-5xl font-extrabold text-ink">{avg ? avg.toFixed(1) : "—"}</p>
+                    <Rating average={avg} count={wp.ratingCount} />
+                    {recommendShare != null && <p className="mt-2 text-sm font-medium text-teal-700">{recommendShare}% would hire again</p>}
+                  </div>
+                  <dl className="space-y-2 self-center">
+                    {criteria.filter((c) => c.average != null).map((c) => (
+                      <div key={c.key} className="flex items-center gap-3 text-sm">
+                        <dt className="w-36 shrink-0 text-muted">{c.label}</dt>
+                        <dd className="flex flex-1 items-center gap-2">
+                          <span className="h-2 flex-1 overflow-hidden rounded-full bg-card">
+                            <span className="block h-full rounded-full bg-gold" style={{ width: `${((c.average ?? 0) / 5) * 100}%` }} />
+                          </span>
+                          <span className="w-8 text-right font-semibold text-ink">{c.average!.toFixed(1)}</span>
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                </div>
+                <ul className="mt-3 divide-y divide-line">
+                  {worker.reviewsReceived.map((r) => (
+                    <li key={r.id} className="py-4">
+                      <ReviewCard review={{ ...r, authorName: r.author.fullName.split(" ")[0], context: `${r.serviceRequest.category.name} · Verified completed request` }} workerName={worker.fullName.split(" ")[0]} />
+                      {viewer && viewer.id !== r.authorId && <div className="mt-2"><ReportButton targetType="REVIEW" targetId={r.id} label="Report review" /></div>}
+                    </li>
+                  ))}
+                </ul>
+              </>
             )}
           </CardBody>
         </Card>

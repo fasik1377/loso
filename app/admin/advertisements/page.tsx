@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Megaphone } from "lucide-react";
+import { Megaphone, Pencil } from "lucide-react";
 import { requirePermissionPage } from "@/lib/auth/guards";
 import { db } from "@/lib/db";
 import type { Prisma } from "@/lib/generated/prisma";
@@ -12,7 +12,7 @@ import { buildQuery, int, str } from "@/lib/search-params";
 import { formatDate, humanize } from "@/lib/format";
 import { formatMoney } from "@/lib/money";
 import { publicJobWhere } from "@/lib/services/jobs";
-import { StaffAdForm } from "./staff-ad-form";
+import { DeleteAdButton, StaffAdForm } from "./staff-ad-form";
 import { moderateAdAction } from "@/lib/actions/admin";
 import { Alert, Badge, Card, CardBody, EmptyState, PageHeader, Pagination, Table, buttonClass } from "@/components/ui/primitives";
 import { StatusBadge } from "@/components/ui/status";
@@ -53,7 +53,9 @@ export default async function AdminAdvertisementsPage({ searchParams }: PageProp
         description="Post paid ads and sponsored jobs, and moderate ads submitted by businesses. Scheduled, active and expired are derived from the dates."
         actions={<Badge tone="success">Ad revenue recorded: {formatMoney(revenue._sum.amountMinor ?? 0)}</Badge>}
       />
-      {str(sp, "created") && <div className="mb-4"><Alert tone="success">Advertisement published.</Alert></div>}
+      {str(sp, "created") && <div className="mb-4"><Alert tone="success">Advertisement published. It appears on the website between its start and end dates.</Alert></div>}
+      {str(sp, "updated") && <div className="mb-4"><Alert tone="success">Advertisement updated.</Alert></div>}
+      {str(sp, "deleted") && <div className="mb-4"><Alert tone="success">Advertisement deleted.</Alert></div>}
 
       <Card className="mb-8">
         <CardBody>
@@ -135,6 +137,10 @@ export default async function AdminAdvertisementsPage({ searchParams }: PageProp
                   <td className="whitespace-nowrap">{s.impressions} / {s.clicks}</td>
                   <td>
                     <div className="flex flex-wrap gap-2">
+                      <Link href={`/admin/advertisements/${ad.id}/edit`} className={buttonClass("outline", "sm")}>
+                        <Pencil className="h-4 w-4" aria-hidden="true" /> Edit
+                      </Link>
+                      <DeleteAdButton id={ad.id} title={ad.title} />
                       {(ad.status === "PENDING" || ad.status === "REJECTED") && !own && (
                         <ActionButton action={moderateAdAction} fields={{ id: ad.id, action: "approve" }} label="Approve" variant="primary" />
                       )}

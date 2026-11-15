@@ -5,10 +5,11 @@ import { AppError, conflict, forbidden, notFound } from "@/lib/errors";
 import { notify } from "@/lib/notifications";
 import { getSettings } from "@/lib/settings";
 import { nextServiceRequestStatus, type ServiceRequestAction } from "@/lib/domain/service-request";
-import { averageRating, reviewEligibility } from "@/lib/domain/review";
+import { reviewEligibility } from "@/lib/domain/review";
+import { recomputeWorkerStats } from "./ranking";
 import type { Prisma } from "@/lib/generated/prisma";
 import type { SessionUser } from "@/lib/auth/session";
-import type { reviewSchema, serviceRequestSchema } from "@/lib/validation/schemas";
+import type { reviewReplySchema, reviewSchema, serviceRequestSchema } from "@/lib/validation/schemas";
 import { audit } from "@/lib/audit";
 import { ensureConversation } from "./messaging";
 
@@ -88,6 +89,7 @@ export async function transitionServiceRequest(user: SessionUser, id: string, ac
     if (updated.count !== 1) throw conflict("This request was updated by someone else. Refresh and try again.");
     if (action === "confirmComplete") {
       await tx.workerProfile.update({ where: { userId: req.workerId }, data: { completedCount: { increment: 1 } } });
+      await recomputeWorkerStats(tx, req.workerId);
     }
     const recipient = actor === "customer" ? req.workerId : req.customerId;
     const titles: Record<ServiceRequestAction, string> = {
@@ -99,6 +101,10 @@ export async function transitionServiceRequest(user: SessionUser, id: string, ac
       cancel: "A service request was cancelled",
     };
     await notify({ userId: recipient, type: "SERVICE_REQUEST", title: titles[action], body: reason ?? req.title, link: `/dashboard/service-requests/${id}` }, tx);
+    if (action === "confirmComplete") {
+      // Invite the customer to rate the finished work and the worker.
+      await notify({ userId: req.customerId, type: "REVIEW", title: "How did it go? Rate the work and the worker", body: req.title, link: `/dashboard/service-requests/${id}` }, tx);
+    }
   });
 }
 
@@ -109,11 +115,8 @@ export async function openServiceConversation(user: SessionUser, id: string) {
 
 // ─── Reviews ─────────────────────────────────────────────────────────────────
 
-async function recomputeRating(tx: Prisma.TransactionClient, workerUserId: string) {
-  const reviews = await tx.review.findMany({ where: { subjectId: workerUserId, status: "VISIBLE" }, select: { rating: true } });
-  const avg = averageRating(reviews.map((r) => r.rating));
-  await tx.workerProfile.update({ where: { userId: workerUserId }, data: { ratingAverage: avg, ratingCount: reviews.length } });
-}
+/** Ratings, recommendation share and ranking score are recomputed from visible reviews. */
+const recomputeRating = recomputeWorkerStats;
 
 export async function createReview(user: SessionUser, d: z.output<typeof reviewSchema>) {
   const req = await db.serviceRequest.findUnique({ where: { id: d.serviceRequestId }, include: { review: { select: { id: true } } } });
@@ -124,10 +127,32 @@ export async function createReview(user: SessionUser, d: z.output<typeof reviewS
   await db.$transaction(async (tx) => {
     // serviceRequestId is UNIQUE on Review, so a concurrent duplicate fails at the database too.
     await tx.review.create({
-      data: { serviceRequestId: req.id, authorId: user.id, subjectId: req.workerId, rating: d.rating, comment: d.comment ?? null },
+      data: {
+        serviceRequestId: req.id,
+        authorId: user.id,
+        subjectId: req.workerId,
+        rating: d.rating,
+        comment: d.comment ?? null,
+        qualityRating: d.qualityRating ?? null,
+        punctualityRating: d.punctualityRating ?? null,
+        communicationRating: d.communicationRating ?? null,
+        valueRating: d.valueRating ?? null,
+        recommend: d.recommend ?? null,
+      },
     });
     await recomputeRating(tx, req.workerId);
     await notify({ userId: req.workerId, type: "REVIEW", title: `You received a ${d.rating}-star review`, link: "/dashboard/reviews" }, tx);
+  });
+}
+
+/** The reviewed worker may publish (or update) one public reply to a visible review. */
+export async function replyToReview(user: SessionUser, d: z.output<typeof reviewReplySchema>) {
+  const review = await db.review.findUnique({ where: { id: d.reviewId } });
+  if (!review || review.subjectId !== user.id) throw notFound("Review not found.");
+  if (review.status !== "VISIBLE") throw conflict("Hidden reviews cannot be replied to.");
+  await db.$transaction(async (tx) => {
+    await tx.review.update({ where: { id: review.id }, data: { workerReply: d.reply, workerRepliedAt: new Date() } });
+    await notify({ userId: review.authorId, type: "REVIEW", title: `${user.fullName} replied to your review`, link: `/workers/${user.id}` }, tx);
   });
 }
 
