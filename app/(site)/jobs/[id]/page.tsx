@@ -15,8 +15,28 @@ import { Alert, Avatar, Badge, ButtonLink, Card, CardBody } from "@/components/u
 import { StatusBadge, VerifiedBadge } from "@/components/ui/status";
 import { ReportButton } from "@/components/marketplace/report-button";
 import { ApplyForm } from "./apply-form";
+import { JsonLd, breadcrumbLd, jobPostingLd, summarize } from "@/lib/seo";
 
-export const metadata: Metadata = { title: "Job details" };
+/** Per-job title/description so each vacancy can rank for "<job> Hawassa" searches. */
+export async function generateMetadata({ params }: PageProps<"/jobs/[id]">): Promise<Metadata> {
+  const { id } = await params;
+  const job = await db.job
+    .findUnique({ where: { id }, select: { title: true, description: true, status: true, employmentType: true, company: { select: { name: true, status: true } }, location: { select: { name: true } } } })
+    .catch(() => null);
+  if (!job || job.status !== "PUBLISHED" || ["SUSPENDED", "REJECTED"].includes(job.company.status)) {
+    return { title: "Job not available", robots: { index: false, follow: true } };
+  }
+  const where = job.location ? `${job.location.name}, Hawassa` : "Hawassa";
+  const title = `${job.title} job in ${where} — ${job.company.name}`;
+  const description = summarize(`${humanize(job.employmentType)} vacancy at ${job.company.name} in ${where}. ${job.description}`);
+  return {
+    title,
+    description,
+    alternates: { canonical: `/jobs/${id}` },
+    openGraph: { type: "website", url: `/jobs/${id}`, title: `${title} | Looso`, description },
+    twitter: { title, description },
+  };
+}
 
 async function JobDetailPageContent({ params }: PageProps<"/jobs/[id]">) {
   await connection(); // live data: render per request
@@ -54,6 +74,9 @@ async function JobDetailPageContent({ params }: PageProps<"/jobs/[id]">) {
 
   return (
     <div className="mx-auto grid max-w-6xl gap-6 px-4 py-8 sm:px-6 lg:grid-cols-[1fr_340px]">
+      {/* Google for Jobs: only open vacancies are described as job postings. */}
+      {isOpen && <JsonLd data={jobPostingLd(job)} />}
+      <JsonLd data={breadcrumbLd([{ name: "Looso", path: "/" }, { name: "Jobs in Hawassa", path: "/jobs" }, { name: job.title, path: `/jobs/${job.id}` }])} />
       <article>
         <Card>
           <CardBody>

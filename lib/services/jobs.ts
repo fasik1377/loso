@@ -182,7 +182,8 @@ export async function setJobStatus(user: SessionUser, jobId: string, requested: 
 export function publicJobWhere(now: Date = new Date()): Prisma.JobWhereInput {
   return {
     status: "PUBLISHED",
-    OR: [{ deadline: null }, { deadline: { gte: now } }],
+    // No deadline (stored as null, or never written by older/imported records) or not yet passed.
+    OR: [{ deadline: null }, { deadline: { isSet: false } }, { deadline: { gte: now } }],
     company: { status: { notIn: ["SUSPENDED", "REJECTED"] } },
   };
 }

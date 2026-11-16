@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { SitePageSkeleton } from "@/components/layout/site-page-skeleton";
 import type { Metadata } from "next";
+import { summarize } from "@/lib/seo";
 import { notFound } from "next/navigation";
 import { Globe, MapPin } from "lucide-react";
 import { db } from "@/lib/db";
@@ -14,7 +15,15 @@ import { formatDate } from "@/lib/format";
 import { JobCard } from "@/components/marketplace/cards";
 import { ReportButton } from "@/components/marketplace/report-button";
 
-export const metadata: Metadata = { title: "Company" };
+export async function generateMetadata({ params }: PageProps<"/companies/[id]">): Promise<Metadata> {
+  const { id } = await params;
+  const c = await db.company.findUnique({ where: { id }, select: { name: true, status: true, description: true, industry: true } }).catch(() => null);
+  if (!c || c.status !== "APPROVED") return { title: "Company", robots: { index: false, follow: true } };
+  const openJobs = await db.job.count({ where: { ...publicJobWhere(), companyId: id } }).catch(() => 0);
+  const title = `${c.name} — jobs and company profile in Hawassa`;
+  const description = summarize(`${c.name}${c.industry ? ` (${c.industry})` : ""} on Looso: ${openJobs} open job${openJobs === 1 ? "" : "s"} in Hawassa. ${c.description ?? ""}`);
+  return { title, description, alternates: { canonical: `/companies/${id}` }, openGraph: { url: `/companies/${id}`, title: `${title} | Looso`, description } };
+}
 
 async function CompanyPageContent({ params }: PageProps<"/companies/[id]">) {
   await connection(); // live data: render per request

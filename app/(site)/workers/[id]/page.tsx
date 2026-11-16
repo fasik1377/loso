@@ -2,12 +2,13 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { SitePageSkeleton } from "@/components/layout/site-page-skeleton";
 import type { Metadata } from "next";
+import { summarize } from "@/lib/seo";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Clock, Languages, MapPin, MessageSquare, Phone, Wrench } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth/session";
 import { db } from "@/lib/db";
-import { canSeeContact, getPublicWorker } from "@/lib/services/workers";
+import { canSeeContact, getPublicWorker, publicWorkerWhere } from "@/lib/services/workers";
 import { areaLocations } from "@/lib/services/taxonomy";
 import { fileUrl } from "@/lib/services/files";
 import { contactUserAction } from "@/lib/actions/member";
@@ -24,7 +25,22 @@ import { ReportButton } from "@/components/marketplace/report-button";
 import { AdSlot } from "@/components/marketplace/ad-slot";
 import { ServiceRequestForm } from "./service-request-form";
 
-export const metadata: Metadata = { title: "Worker profile" };
+export async function generateMetadata({ params }: PageProps<"/workers/[id]">): Promise<Metadata> {
+  const { id } = await params;
+  const w = await db.workerProfile
+    .findFirst({
+      where: { userId: id, ...publicWorkerWhere() },
+      select: { headline: true, ratingAverage: true, ratingCount: true, completedCount: true, user: { select: { fullName: true } }, services: { where: { active: true }, select: { category: { select: { name: true } } }, take: 3 }, areas: { select: { location: { select: { name: true } } }, take: 3 } },
+    })
+    .catch(() => null);
+  if (!w) return { title: "Worker profile", robots: { index: false, follow: true } };
+  const trade = w.headline || w.services.map((s) => s.category.name).join(", ") || "Skilled worker";
+  const rating = w.ratingCount > 0 && w.ratingAverage ? ` Rated ${w.ratingAverage.toFixed(1)}/5 from ${w.ratingCount} review${w.ratingCount === 1 ? "" : "s"}.` : "";
+  const areas = w.areas.map((a) => a.location.name).join(", ");
+  const title = `${w.user.fullName} — ${trade} in Hawassa`;
+  const description = summarize(`${w.user.fullName}, ${trade.toLowerCase()} in Hawassa${areas ? ` (${areas})` : ""}.${rating} ${w.completedCount} jobs completed on Looso. Message or hire safely.`);
+  return { title, description, alternates: { canonical: `/workers/${id}` }, openGraph: { type: "profile", url: `/workers/${id}`, title: `${title} | Looso`, description } };
+}
 
 async function WorkerProfilePageContent({ params }: PageProps<"/workers/[id]">) {
   await connection(); // live data: render per request

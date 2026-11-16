@@ -36,6 +36,7 @@ import { CategoryMarquee } from "@/components/marketplace/category-marquee";
 import { Reveal } from "@/components/ui/reveal";
 import { CountUp } from "@/components/ui/count-up";
 import { AnimatedLogo } from "@/components/brand/animated-logo";
+import { JsonLd, organizationLd, websiteLd } from "@/lib/seo";
 import { AnimatedBackdrop } from "@/components/ui/animated-backdrop";
 
 async function HomePageContent() {
@@ -96,6 +97,8 @@ async function HomePageContent() {
 
   return (
     <>
+      {/* Structured data: who Looso is (with the spellings people search for) + site search. */}
+      <JsonLd data={[organizationLd(), websiteLd()]} />
       {/* Hero: full-bleed "stage" of real work, shutter transitions, one strong message */}
       <HeroStageProvider>
         <section className="relative isolate flex min-h-[44rem] flex-col overflow-hidden bg-brand-deep lg:min-h-[calc(100svh-4.5rem)]">

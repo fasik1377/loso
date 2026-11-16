@@ -22,7 +22,7 @@ export const am: Dictionary = {
   },
   footer: {
     tagline: "እያንዳንዱ ክህሎት ዋጋ አለው።",
-    supporting: "በሀዋሳ ሰዎችን፣ ክህሎቶችንና እድሎችን እናገናኛለን።",
+    supporting: "ሉሶ (Looso) በሀዋሳ እና በሲዳማ ስራ ፈላጊዎችን፣ ባለሙያዎችን፣ ደንበኞችንና ቀጣሪዎችን ያገናኛል — ስራዎች፣ ክፍት የስራ ቦታዎችና የታመኑ የአካባቢ አገልግሎቶች በአንድ ቦታ።",
     explore: "ያስሱ",
     browseJobs: "ስራዎችን ያስሱ",
     findServices: "አገልግሎቶችን ይፈልጉ",

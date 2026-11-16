@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Inter, Noto_Sans_Ethiopic } from "next/font/google";
 import { THEME_STORAGE_KEY } from "@/lib/theme";
+import { HAWASSA, SITE_DESCRIPTION, SITE_KEYWORDS, SITE_NAME, SITE_URL } from "@/lib/seo";
 import "./globals.css";
 
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"], display: "swap" });
@@ -10,9 +11,42 @@ const display = Bricolage_Grotesque({ variable: "--font-bricolage", subsets: ["l
 const ethiopic = Noto_Sans_Ethiopic({ variable: "--font-ethiopic", subsets: ["ethiopic"], display: "swap", preload: false });
 
 export const metadata: Metadata = {
-  title: { default: "Looso — Every Skill Has Value.", template: "%s · Looso" },
-  description: "Find skilled workers, discover jobs and grow your future. Connecting people, skills, and opportunities across Hawassa.",
-  applicationName: "Looso",
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: "Looso (ሉሶ) — Jobs & Skilled Workers in Hawassa | Every Skill Has Value",
+    template: "%s | Looso Hawassa",
+  },
+  description: SITE_DESCRIPTION,
+  applicationName: SITE_NAME,
+  keywords: SITE_KEYWORDS,
+  category: "jobs",
+  creator: SITE_NAME,
+  publisher: SITE_NAME,
+  alternates: { canonical: "/" },
+  formatDetection: { telephone: false },
+  openGraph: {
+    type: "website",
+    siteName: SITE_NAME,
+    locale: "en_US",
+    alternateLocale: ["am_ET"],
+    url: "/",
+    title: "Looso — Jobs & Skilled Workers in Hawassa",
+    description: SITE_DESCRIPTION,
+  },
+  twitter: { card: "summary_large_image", title: "Looso — Jobs & Skilled Workers in Hawassa", description: SITE_DESCRIPTION },
+  robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1 } },
+  // Search Console / Bing Webmaster verification codes, set once the site is registered there.
+  verification: {
+    ...(process.env.GOOGLE_SITE_VERIFICATION ? { google: process.env.GOOGLE_SITE_VERIFICATION } : {}),
+    ...(process.env.BING_SITE_VERIFICATION ? { other: { "msvalidate.01": process.env.BING_SITE_VERIFICATION } } : {}),
+  },
+  // Local search signals: Hawassa, Sidama region, Ethiopia.
+  other: {
+    "geo.region": "ET-SI",
+    "geo.placename": "Hawassa",
+    "geo.position": `${HAWASSA.lat};${HAWASSA.lng}`,
+    ICBM: `${HAWASSA.lat}, ${HAWASSA.lng}`,
+  },
 };
 
 export const viewport: Viewport = {

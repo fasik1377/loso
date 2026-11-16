@@ -202,6 +202,19 @@ tracked. Advertising payments are separate from registration fees and are handle
   documents are never logged.
 - Security headers (CSP frame-ancestors, nosniff, referrer policy, permissions policy) in `next.config.ts`.
 
+## Search engine optimisation
+
+- `lib/seo.tsx` holds the brand identity (with the spellings people search: Looso, Loso, Luso, Lo, Loo,
+  ሉሶ), Hawassa location signals and schema.org structured data: Organization + WebSite (site search) on
+  the homepage, **JobPosting** on every open vacancy (eligible for Google's job search), breadcrumbs.
+- Every public page has its own title, description and canonical URL (jobs, categories, workers,
+  companies). `/sitemap.xml` is built live from published jobs, listed workers, companies and categories;
+  `/robots.txt` keeps private areas out of search; `/manifest.webmanifest` and a social preview image
+  (`app/opengraph-image.png`) are included.
+- After deploying: set `APP_URL` to the real domain, add the site to **Google Search Console** (put the
+  code in `GOOGLE_SITE_VERIFICATION`), submit `https://<domain>/sitemap.xml`, and create a **Google
+  Business Profile** for Looso in Hawassa linking to the site.
+
 ## Deployment
 
 1. Provision MongoDB (Atlas or another replica set) and file storage. Set `DATABASE_URL`, `APP_URL` and

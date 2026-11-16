@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { SitePageSkeleton } from "@/components/layout/site-page-skeleton";
 import type { Metadata } from "next";
+import { summarize } from "@/lib/seo";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
@@ -9,7 +10,16 @@ import { db } from "@/lib/db";
 import { CategoryIcon } from "@/components/marketplace/category-icon";
 import { WorkerSearchView } from "@/components/marketplace/worker-search";
 
-export const metadata: Metadata = { title: "Service category" };
+export async function generateMetadata({ params }: PageProps<"/services/[category]">): Promise<Metadata> {
+  const { category: slug } = await params;
+  const category = await db.serviceCategory.findFirst({ where: { slug, active: true }, select: { name: true, description: true } }).catch(() => null);
+  if (!category) return { title: "Service not found", robots: { index: false, follow: true } };
+  const title = `${category.name} in Hawassa — verified, top-rated workers`;
+  const description = summarize(
+    `Hire a trusted ${category.name.toLowerCase()} professional in Hawassa. Compare verified workers by rating, reviews, price and area on Looso. ${category.description ?? ""}`,
+  );
+  return { title, description, alternates: { canonical: `/services/${slug}` }, openGraph: { url: `/services/${slug}`, title: `${title} | Looso`, description } };
+}
 
 async function ServiceCategoryPageContent({ params, searchParams }: PageProps<"/services/[category]">) {
   await connection(); // live data: render per request

@@ -7,7 +7,13 @@ import { serviceCategories } from "@/lib/services/taxonomy";
 import { CategoryIcon } from "@/components/marketplace/category-icon";
 import { WorkerSearchView } from "@/components/marketplace/worker-search";
 
-export const metadata: Metadata = { title: "Find skilled workers" };
+export const metadata: Metadata = {
+  title: "Hire skilled workers in Hawassa — electricians, plumbers, cleaners & more",
+  description:
+    "Find verified, top-rated electricians, plumbers, carpenters, cleaners, drivers, mechanics and other skilled workers near you in Hawassa. Compare ratings and reviews on Looso.",
+  alternates: { canonical: "/services" },
+  openGraph: { url: "/services", title: "Hire skilled workers in Hawassa | Looso" },
+};
 
 async function ServicesPageContent({ searchParams }: PageProps<"/services">) {
   await connection(); // live data: render per request
