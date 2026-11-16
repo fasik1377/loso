@@ -58,6 +58,49 @@ export function hasPermission(roles: readonly Role[], permission: Permission): b
   return roles.some((r) => ROLE_PERMISSIONS[r].includes(permission));
 }
 
+/** Human labels for the super admin's privilege editor, grouped by area. */
+export const PERMISSION_INFO: Record<Permission, { label: string; description: string; group: "Access" | "People" | "Money" | "Content" | "Platform" }> = {
+  "admin.access": { label: "Admin area", description: "Can open the admin dashboard at all (required for any other privilege).", group: "Access" },
+  "users.view": { label: "View users", description: "See member accounts and their details.", group: "People" },
+  "users.manage": { label: "Manage users", description: "Suspend, reactivate and reject member accounts.", group: "People" },
+  "verifications.review": { label: "Verify identities", description: "Review ID and company documents, approve accounts, see National ID details.", group: "People" },
+  "support.chat": { label: "Support chat", description: "Answer members in the support inbox.", group: "People" },
+  "payments.review": { label: "Review payments", description: "Confirm or reject registration fee payments and see payment proofs.", group: "Money" },
+  "ads.manage": { label: "Advertisements", description: "Create, edit, delete and moderate ads and sponsored jobs.", group: "Money" },
+  "content.moderate": { label: "Moderate content", description: "Jobs, companies, reviews and reported messages.", group: "Content" },
+  "jobs.post": { label: "Post jobs", description: "Publish vacancies on behalf of employers.", group: "Content" },
+  "reports.handle": { label: "Handle reports", description: "Investigate and resolve reports from members.", group: "Content" },
+  "taxonomy.manage": { label: "Categories & locations", description: "Edit service categories, skills and areas.", group: "Platform" },
+  "settings.manage": { label: "Platform settings", description: "Registration fee, payment instructions, support contacts.", group: "Platform" },
+  "audit.view": { label: "Audit log", description: "See the record of all staff and system actions.", group: "Platform" },
+  "data.export": { label: "Export data", description: "Download data exports.", group: "Platform" },
+  "roles.manage": { label: "Manage admins", description: "Super admin only: create admins and change their privileges.", group: "Access" },
+};
+
+/** Privileges a super admin can hand out to other staff ("roles.manage" stays super-admin only). */
+export const ASSIGNABLE_PERMISSIONS: readonly Permission[] = PERMISSIONS.filter((p) => p !== "roles.manage");
+
+export function defaultPermissionsFor(role: Role): Permission[] {
+  return [...ROLE_PERMISSIONS[role]];
+}
+
+/**
+ * The privileges a user actually has. The super admin always has everything. Other staff use the
+ * exact set the super admin chose for them (when customized), otherwise their role's defaults.
+ * Members have none.
+ */
+export function effectivePermissions(roles: readonly Role[], custom?: { customized: boolean | null; list: readonly string[] }): Permission[] {
+  if (roles.includes("SUPER_ADMIN")) return [...PERMISSIONS];
+  if (!isStaff(roles)) return [];
+  if (custom?.customized) return ASSIGNABLE_PERMISSIONS.filter((p) => custom.list.includes(p));
+  return [...permissionsFor(roles)];
+}
+
+/** Permission check against a signed-in user (uses their effective, possibly customized privileges). */
+export function userCan(user: { roles: readonly Role[]; permissions?: readonly Permission[] }, permission: Permission): boolean {
+  return user.permissions ? user.permissions.includes(permission) : hasPermission(user.roles, permission);
+}
+
 export function isStaff(roles: readonly Role[]): boolean {
   return roles.some((r) => STAFF_ROLES.includes(r));
 }

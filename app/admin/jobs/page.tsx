@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Briefcase } from "lucide-react";
 import { requirePermissionPage } from "@/lib/auth/guards";
-import { hasPermission } from "@/lib/domain/permissions";
+import { userCan } from "@/lib/domain/permissions";
 import { db } from "@/lib/db";
 import type { Prisma } from "@/lib/generated/prisma";
 import type { CompanyStatus, JobStatus } from "@/lib/generated/prisma";
@@ -62,7 +62,7 @@ export default async function AdminJobsPage({ searchParams }: PageProps<"/admin/
       <PageHeader
         title="Jobs & companies"
         description="Approve, remove or feature job posts and manage employer companies."
-        actions={hasPermission(viewer.roles, "jobs.post") ? <Link href="/admin/jobs/new" className={buttonClass("gold", "md")}>Post a job</Link> : undefined}
+        actions={userCan(viewer, "jobs.post") ? <Link href="/admin/jobs/new" className={buttonClass("gold", "md")}>Post a job</Link> : undefined}
       />
 
       <SectionTitle title={`Jobs (${jobTotal})`} />

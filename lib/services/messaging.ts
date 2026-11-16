@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { AppError, conflict, forbidden, notFound } from "@/lib/errors";
 import { notify } from "@/lib/notifications";
 import { audit } from "@/lib/audit";
-import { hasPermission } from "@/lib/domain/permissions";
+import { userCan } from "@/lib/domain/permissions";
 import type { SessionUser } from "@/lib/auth/session";
 
 /** How long a keystroke keeps the "typing…" indicator on. */
@@ -75,7 +75,7 @@ export async function chatAccess(user: SessionUser, conversationId: string): Pro
   const participant = convo.participants.some((p) => p.userId === user.id);
   if (kind === "SUPPORT") {
     if (convo.ownerId === user.id) return { conversationId, kind, asStaff: false, ownerId: convo.ownerId };
-    if (hasPermission(user.roles, "support.chat")) return { conversationId, kind, asStaff: true, ownerId: convo.ownerId };
+    if (userCan(user, "support.chat")) return { conversationId, kind, asStaff: true, ownerId: convo.ownerId };
     throw notFound("Conversation not found.");
   }
   if (!participant || user.status !== "ACTIVE") throw notFound("Conversation not found.");

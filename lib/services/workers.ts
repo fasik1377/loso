@@ -7,9 +7,12 @@ import type { ContactVisibility } from "@/lib/generated/prisma";
 import type { SessionUser } from "@/lib/auth/session";
 import type { profileSchema, workerProfileSchema, workerServiceSchema } from "@/lib/validation/schemas";
 
-/** Public worker listing: active accounts that offer services. Verified = activated by staff after document review. */
+/**
+ * Public worker listing: active accounts that offer services and have their National ID on file
+ * (required to build a profile). Verified = activated by staff after document review.
+ */
 export function publicWorkerWhere(): Prisma.WorkerProfileWhereInput {
-  return { offersServices: true, user: { status: "ACTIVE" } };
+  return { offersServices: true, user: { status: "ACTIVE", profile: { is: { nationalIdSubmittedAt: { not: null } } } } };
 }
 
 /** Fields needed to render a worker card, including whether identity verification was approved. */

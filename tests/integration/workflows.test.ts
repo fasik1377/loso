@@ -26,7 +26,19 @@ describe.skipIf(!enabled)("workflows (database)", async () => {
 
   async function sessionUser(id: string): Promise<SessionUser> {
     const u = await db.user.findUniqueOrThrow({ where: { id }, include: { roles: true } });
-    return { id: u.id, fullName: u.fullName, phone: u.phone, email: u.email, status: u.status, roles: u.roles.map((r) => r.role) };
+    const roles = u.roles.map((r) => r.role);
+    const { effectivePermissions } = await import("@/lib/domain/permissions");
+    return {
+      id: u.id,
+      fullName: u.fullName,
+      phone: u.phone,
+      email: u.email,
+      status: u.status,
+      roles,
+      permissions: effectivePermissions(roles, { customized: u.permissionsCustomized ?? false, list: u.staffPermissions ?? [] }),
+      mustChangePassword: u.mustChangePassword ?? false,
+      sessionId: "test",
+    };
   }
 
   async function register(accountType: "WORKER" | "CUSTOMER" | "EMPLOYER", extra: Record<string, unknown> = {}) {
@@ -188,6 +200,64 @@ describe.skipIf(!enabled)("workflows (database)", async () => {
     expect(payment.amountMinor).toBe(50_000); // kept for the accounts
     expect(await db.auditLog.count({ where: { entityId: ad.id, action: "ad.delete", actorId: admin.id } })).toBe(1);
     await db.paymentTransaction.delete({ where: { id: payment.id } }); // test cleanup
+  });
+
+  it("super admin creates admins and controls each privilege; nobody can change themselves or the super admin", async () => {
+    const staffSvc = await import("@/lib/services/staff");
+    const { effectivePermissions } = await import("@/lib/domain/permissions");
+    const superId = (await db.user.create({ data: { fullName: "Test Super", phone: phone(), passwordHash: "x", status: "ACTIVE", roles: { create: [{ role: "SUPER_ADMIN" }] } } })).id;
+    created.push(superId);
+    const superAdmin = await sessionUser(superId);
+    const plainAdmin = await staff("ADMIN");
+
+    const { userId, tempPassword } = await staffSvc.createStaffAccount(superAdmin, { fullName: "New Admin", phone: phone(), role: "ADMIN", permissions: ["support.chat", "roles.manage"] });
+    created.push(userId);
+    expect(tempPassword.length).toBeGreaterThanOrEqual(14);
+    let u = await db.user.findUniqueOrThrow({ where: { id: userId }, include: { roles: true } });
+    expect(u.mustChangePassword).toBe(true);
+    const perms = () => effectivePermissions(u.roles.map((r) => r.role), { customized: u.permissionsCustomized ?? false, list: u.staffPermissions });
+    expect(perms()).toEqual(["admin.access", "support.chat"]); // roles.manage can never be delegated
+
+    await staffSvc.updateStaffAccess(superAdmin, userId, "MODERATOR", ["payments.review"]);
+    u = await db.user.findUniqueOrThrow({ where: { id: userId }, include: { roles: true } });
+    expect(u.roles.map((r) => r.role)).toEqual(["MODERATOR"]);
+    expect(perms()).toEqual(["admin.access", "payments.review"]);
+
+    await expect(staffSvc.createStaffAccount(plainAdmin, { fullName: "X", phone: phone(), role: "ADMIN", permissions: [] })).rejects.toThrow(/super admin/);
+    await expect(staffSvc.updateStaffAccess(superAdmin, superId, "ADMIN", [])).rejects.toThrow(/own access/);
+    await db.session.create({ data: { tokenHash: `t-${run}-${userId}`, userId, expiresAt: new Date(Date.now() + 3_600_000) } });
+    await staffSvc.removeStaff(superAdmin, userId);
+    u = await db.user.findUniqueOrThrow({ where: { id: userId }, include: { roles: true } });
+    expect(u.roles).toHaveLength(0);
+    expect(u.status).toBe("DEACTIVATED");
+    expect(await db.session.count({ where: { userId } })).toBe(0); // signed out everywhere
+    expect(await db.auditLog.count({ where: { actorId: superId, action: { in: ["staff.create", "staff.access_update", "staff.remove"] } } })).toBe(3);
+  });
+
+  it("National ID is encrypted, unique per person, readable only by verifying staff, and required to build a profile", async () => {
+    const identity = await import("@/lib/services/identity");
+    const png = () => new File([Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0])], "id.png", { type: "image/png" });
+    const a = await activeCustomer();
+    const b = await activeCustomer();
+    await expect(identity.assertNationalId(a.id)).rejects.toThrow(/National ID/);
+
+    const number = `${run}${run}`.slice(0, 12).padEnd(12, "7");
+    await identity.saveNationalId(a, { type: "FAYDA", number, front: png(), back: png() });
+    const p = await db.userProfile.findUniqueOrThrow({ where: { userId: a.id } });
+    expect(p.nationalIdNumberEnc).toMatch(/^v1:/);
+    expect(p.nationalIdNumberEnc).not.toContain(number); // never stored in clear
+    expect(p.nationalIdLast4).toBe(number.slice(-4));
+    await identity.assertNationalId(a.id);
+
+    // The same ID can't back a second account (even typed with spaces).
+    await expect(identity.saveNationalId(b, { type: "FAYDA", number: `${number.slice(0, 4)} ${number.slice(4)}`, front: png(), back: png() })).rejects.toThrow(/another Looso account/);
+    // Only staff who verify identities can read it, and the view is audited.
+    await expect(identity.nationalIdForStaff(await staff("MODERATOR"), a.id)).resolves.toMatchObject({ number }); // moderators verify by default
+    const noVerify = await staff("ADMIN");
+    await db.user.update({ where: { id: noVerify.id }, data: { permissionsCustomized: true, staffPermissions: ["admin.access", "support.chat"] } });
+    const { effectivePermissions } = await import("@/lib/domain/permissions");
+    await expect(identity.nationalIdForStaff({ ...noVerify, permissions: effectivePermissions(noVerify.roles, { customized: true, list: ["admin.access", "support.chat"] }) }, a.id)).rejects.toThrow();
+    expect(await db.auditLog.count({ where: { entityId: a.id, action: "user.national_id_viewed" } })).toBe(1);
   });
 
   it("one phone number = one account, whatever format it is typed in", async () => {

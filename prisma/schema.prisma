@@ -60,6 +60,11 @@ model User {
   deletionRequestedAt DateTime?
   /// Seeded sample data; always labelled "Demo" in the UI and never shown as verified.
   isDemo         Boolean       @default(false)
+  /// Staff only: explicit privileges chosen by the super admin (used when permissionsCustomized is true).
+  staffPermissions      String[] @default([])
+  permissionsCustomized Boolean? @default(false)
+  /// Set for accounts created with a temporary password; cleared when the user picks their own.
+  mustChangePassword    Boolean? @default(false)
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
 
@@ -74,6 +79,7 @@ model User {
   ownedCompanies       Company[]              @relation("CompanyOwner")
   companyMemberships   CompanyMember[]
   files                StoredFile[]
+  documents            ProfileDocument[]
   resumes              Resume[]
   applications         JobApplication[]
   postedJobs           Job[]                  @relation("JobPostedBy")
@@ -121,6 +127,7 @@ model Session {
   userId     String
   expiresAt  DateTime
   userAgent  String?
+  ipAddress  String?
   createdAt  DateTime @default(now())
   lastSeenAt DateTime @default(now())
 
@@ -269,6 +276,35 @@ model StoredFile {
 
 // ───────────────────────────── Profiles ─────────────────────────────
 
+enum NationalIdType {
+  FAYDA
+  KEBELE_ID
+  PASSPORT
+  DRIVING_LICENSE
+}
+
+/// Documents a member adds to their profile (certificates, licences, recommendation letters…).
+/// Files are private: visible to the owner and to staff who review verifications.
+model ProfileDocument {
+  id        String              @id @default(cuid()) @map("_id")
+  userId    String
+  kind      ProfileDocumentKind
+  title     String
+  fileId    String
+  createdAt DateTime            @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+enum ProfileDocumentKind {
+  CERTIFICATE
+  LICENSE
+  RECOMMENDATION
+  OTHER
+}
+
 model UserProfile {
   id                String            @id @default(cuid()) @map("_id")
   userId            String            @unique
@@ -278,11 +314,22 @@ model UserProfile {
   languages         String[]          @default([])
   phoneVisibility   ContactVisibility @default(CONNECTIONS)
   emailVisibility   ContactVisibility @default(HIDDEN)
+  /// National ID — required before a profile can be built. The number is AES-256-GCM encrypted;
+  /// only the last 4 characters are stored in clear, and an HMAC detects one ID on two accounts.
+  nationalIdType        NationalIdType?
+  nationalIdNumberEnc   String?
+  nationalIdLast4       String?
+  nationalIdHash        String?
+  nationalIdFrontFileId String?
+  nationalIdBackFileId  String?
+  nationalIdSubmittedAt DateTime?
   updatedAt         DateTime          @updatedAt
 
   user     User        @relation(fields: [userId], references: [id], onDelete: Cascade)
   avatar   StoredFile? @relation(fields: [avatarFileId], references: [id], onDelete: SetNull)
   location Location?   @relation(fields: [locationId], references: [id], onDelete: SetNull)
+
+  @@index([nationalIdHash])
 }
 
 enum Availability {

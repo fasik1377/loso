@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Flag } from "lucide-react";
 import { requirePermissionPage } from "@/lib/auth/guards";
 import { db } from "@/lib/db";
-import { hasPermission } from "@/lib/domain/permissions";
+import { userCan } from "@/lib/domain/permissions";
 import type { Prisma } from "@/lib/generated/prisma";
 import type { ReportStatus } from "@/lib/generated/prisma";
 import { buildQuery, int, str } from "@/lib/search-params";
@@ -21,7 +21,7 @@ const OPEN: ReportStatus[] = ["OPEN", "IN_REVIEW"];
 
 export default async function AdminReportsPage({ searchParams }: PageProps<"/admin/reports">) {
   const viewer = await requirePermissionPage("reports.handle");
-  const canModerate = hasPermission(viewer.roles, "content.moderate");
+  const canModerate = userCan(viewer, "content.moderate");
   const sp = await searchParams;
   const page = int(sp, "page") ?? 1;
   const spage = int(sp, "spage") ?? 1;

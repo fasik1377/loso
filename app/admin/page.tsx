@@ -27,7 +27,7 @@ import {
 } from "lucide-react";
 import { canActivate } from "@/lib/domain/account";
 import { requirePermissionPage } from "@/lib/auth/guards";
-import { hasPermission, type Permission } from "@/lib/domain/permissions";
+import { userCan, type Permission } from "@/lib/domain/permissions";
 import { db } from "@/lib/db";
 import { formatMoney } from "@/lib/money";
 import { formatDate, humanize, timeAgo } from "@/lib/format";
@@ -53,7 +53,7 @@ const TZ = process.env.LOSO_TIMEZONE ?? "Africa/Addis_Ababa";
 export default async function AdminOverviewPage() {
   const viewer = await requirePermissionPage("admin.access");
   await connection(); // live data: render per request
-  const can = (p: Permission) => hasPermission(viewer.roles, p);
+  const can = (p: Permission) => userCan(viewer, p);
 
   const now = new Date();
   const weekAgo = new Date(now.getTime() - 7 * DAY_MS);

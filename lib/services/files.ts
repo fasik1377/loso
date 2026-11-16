@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { db } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import { EXTENSION, UPLOAD_RULES, safeFileName, sniffMime } from "@/lib/domain/files";
-import { hasPermission } from "@/lib/domain/permissions";
+import { userCan } from "@/lib/domain/permissions";
 import type { FilePurpose } from "@/lib/generated/prisma";
 import type { SessionUser } from "@/lib/auth/session";
 import { storage } from "@/lib/storage";
@@ -56,7 +56,7 @@ export async function canReadFile(user: SessionUser | null, fileId: string) {
     // Ad banners are public only once the ad is approved (or for owner/staff).
     if (file.purpose === "AD_BANNER") {
       const approved = await db.advertisement.count({ where: { imageFileId: file.id, status: "APPROVED" } });
-      if (!approved && (!user || (user.id !== file.ownerId && !hasPermission(user.roles, "ads.manage")))) return null;
+      if (!approved && (!user || (user.id !== file.ownerId && !userCan(user, "ads.manage")))) return null;
     }
     return file;
   }
@@ -67,9 +67,9 @@ export async function canReadFile(user: SessionUser | null, fileId: string) {
     case "ID_DOCUMENT":
     case "CERTIFICATE":
     case "COMPANY_DOCUMENT":
-      return hasPermission(user.roles, "verifications.review") ? file : null;
+      return userCan(user, "verifications.review") ? file : null;
     case "PAYMENT_PROOF":
-      return hasPermission(user.roles, "payments.review") ? file : null;
+      return userCan(user, "payments.review") ? file : null;
     case "RESUME": {
       if (user.status !== "ACTIVE") return null;
       const viaApplication = await db.jobApplication.count({
@@ -78,20 +78,20 @@ export async function canReadFile(user: SessionUser | null, fileId: string) {
           job: { company: { OR: [{ ownerId: user.id }, { members: { some: { userId: user.id } } }] } },
         },
       });
-      return viaApplication > 0 || hasPermission(user.roles, "content.moderate") ? file : null;
+      return viaApplication > 0 || userCan(user, "content.moderate") ? file : null;
     }
     case "SERVICE_REQUEST_PHOTO": {
       const viaRequest = await db.serviceRequestAttachment.count({
         where: { fileId: file.id, request: { OR: [{ customerId: user.id }, { workerId: user.id }] } },
       });
-      return viaRequest > 0 || hasPermission(user.roles, "content.moderate") ? file : null;
+      return viaRequest > 0 || userCan(user, "content.moderate") ? file : null;
     }
     case "CHAT_ATTACHMENT": {
       // Photos sent in a chat: only the people in that conversation (and support staff for support chats).
       const msg = await db.message.findFirst({ where: { attachmentFileId: file.id }, select: { conversation: { select: { kind: true, participants: { select: { userId: true } } } } } });
       if (!msg) return null;
       if (msg.conversation.participants.some((p) => p.userId === user.id)) return file;
-      return msg.conversation.kind === "SUPPORT" && hasPermission(user.roles, "support.chat") ? file : null;
+      return msg.conversation.kind === "SUPPORT" && userCan(user, "support.chat") ? file : null;
     }
     default:
       return null;

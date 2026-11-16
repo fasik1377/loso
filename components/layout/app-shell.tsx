@@ -26,7 +26,7 @@ async function Shell({ children }: { children: ReactNode }) {
         </div>
       </header>
       <div className="flex flex-1">
-        <Sidebar groups={navFor(user.roles)} />
+        <Sidebar groups={navFor(user.roles, user.permissions)} />
         <main id="main" className="min-w-0 flex-1 px-4 py-6 sm:px-8">
           {children}
         </main>

@@ -1,8 +1,12 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
 import type { ActionResult } from "@/lib/errors";
-import { createSession, destroySession, getCurrentUser } from "@/lib/auth/session";
+import { createSession, destroyAllSessions, destroySession, getCurrentUser } from "@/lib/auth/session";
+import { db } from "@/lib/db";
+import { notify } from "@/lib/notifications";
+import { describeDevice } from "@/lib/domain/device";
 import { homePathFor } from "@/lib/auth/guards";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { authenticate, changePassword, createPasswordReset, isPhoneRegistered, registerUser, resetPassword } from "@/lib/services/auth";
@@ -47,7 +51,9 @@ export async function loginAction(_: ActionResult | null, form: FormData): Promi
     await rateLimit(`login:ip:${ip}`, 20, 15 * 60);
     await rateLimit(`login:id:${parsed.data.phoneOrEmail.toLowerCase()}`, 10, 15 * 60);
     const userId = await authenticate(parsed.data.phoneOrEmail, parsed.data.password);
-    await createSession(userId);
+    const device = await createSession(userId);
+    // Tell the account owner about every new sign-in, so an unexpected one is noticed quickly.
+    await notify({ userId, type: "ACCOUNT", title: "New sign-in to your Looso account", body: `${describeDevice(device.userAgent)}. If this wasn't you, change your password now.`, link: "/dashboard/settings#devices" }).catch(() => undefined);
     const user = await getCurrentUser();
     const next = String(form.get("next") ?? "");
     // Only allow same-site relative redirects (prevents open redirect).
@@ -102,6 +108,32 @@ export async function changePasswordAction(_: ActionResult | null, form: FormDat
     if (!parsed.success) return invalid(parsed.error);
     await rateLimit(`chpw:${user.id}`, 5, 15 * 60);
     await changePassword(user.id, parsed.data.current, parsed.data.password);
-    return { ok: true, message: "Password updated." };
+    // A new password signs out every other device (this one stays signed in).
+    const others = await destroyAllSessions(user.id, user.sessionId);
+    if (user.mustChangePassword) redirect(homePathFor({ ...user, mustChangePassword: false }));
+    return { ok: true, message: others ? `Password updated. ${others} other device${others > 1 ? "s were" : " was"} signed out.` : "Password updated." };
+  });
+}
+
+/** Sign out one of my other devices. */
+export async function revokeSessionAction(_: ActionResult | null, form: FormData): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await assertUser();
+    const id = z.string().min(1).max(40).parse(form.get("id"));
+    if (id === user.sessionId) return { ok: false, error: "Use “Sign out” to end this session." };
+    await db.session.deleteMany({ where: { id, userId: user.id } });
+    revalidatePath("/dashboard/settings");
+    return { ok: true, message: "That device was signed out." };
+  });
+}
+
+/** Sign out everywhere except this device. */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- form-action signature
+export async function revokeOtherSessionsAction(_: ActionResult | null, _form: FormData): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await assertUser();
+    const n = await destroyAllSessions(user.id, user.sessionId);
+    revalidatePath("/dashboard/settings");
+    return { ok: true, message: n ? `${n} other device${n > 1 ? "s were" : " was"} signed out.` : "No other devices were signed in." };
   });
 }

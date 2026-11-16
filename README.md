@@ -166,6 +166,24 @@ tracked. Advertising payments are separate from registration fees and are handle
 
 ## Security notes
 
+- **Admins & privileges** — the super admin (created with `npm run admin:create`) manages every other
+  admin in **Admin → Admins & access**: create admin/moderator accounts (one-time temporary password,
+  changed at first sign-in), choose each privilege individually, reset passwords, suspend, or remove
+  access. Every change needs the super admin's password (step-up authentication) and is audited.
+  "Manage admins" can never be delegated, and nobody can change their own access.
+- **Sessions** — random 256-bit tokens (only a SHA-256 hash is stored), httpOnly + SameSite=Lax
+  cookies, `__Host-` prefixed and Secure in production. Admin sessions end after 2 h idle / 12 h total;
+  member sessions after 30 days idle / 90 days total. Roles, status and privileges are re-read on every
+  request. Members see their signed-in devices and can sign them out; a new password signs out all
+  other devices; every new sign-in sends a notification.
+- **Middleware (`proxy.ts`)** — bounces signed-out visitors from private areas and marks private pages
+  `Cache-Control: no-store`. Security headers (HSTS in production, COOP/CORP, frame-ancestors none,
+  nosniff, Permissions-Policy) are set in `next.config.ts`.
+- **National ID** — required before a member can build a profile; workers without one are not listed.
+  The number is AES-256-GCM encrypted (`DATA_ENCRYPTION_KEY`), only the last 4 characters are stored in
+  clear, an HMAC fingerprint stops one ID being used on two accounts, and ID photos are private. Staff
+  with "Verify identities" can view it, and every view is audited.
+
 - Server-side authorization everywhere (`lib/auth/guards.ts`, `lib/domain/permissions.ts`). Roles:
   SUPER_ADMIN, ADMIN, MODERATOR (least-privilege), WORKER, CUSTOMER, EMPLOYER. Users cannot assign
   roles to themselves or change their own status. SUPER_ADMIN cannot be granted through the UI.
@@ -186,7 +204,8 @@ tracked. Advertising payments are separate from registration fees and are handle
 
 ## Deployment
 
-1. Provision MongoDB (Atlas or another replica set) and file storage. Set `DATABASE_URL` and `APP_URL`, then either
+1. Provision MongoDB (Atlas or another replica set) and file storage. Set `DATABASE_URL`, `APP_URL` and
+   `DATA_ENCRYPTION_KEY` (32 random bytes, base64 — keep it secret and never change it once ID data exists), then either
    `STORAGE_DRIVER=cloudinary` with `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`
    (recommended on Vercel; files are stored as private Cloudinary assets) or `STORAGE_DRIVER=s3` with the `S3_*`
    variables. Local disk storage is refused in production. In MongoDB Atlas, allow network access from `0.0.0.0/0`

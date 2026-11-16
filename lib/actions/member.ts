@@ -12,6 +12,8 @@ import { updateProfile, updateWorkerProfile, upsertWorkerService, removeWorkerSe
 import { applyToJob, startApplicationConversation, withdrawApplication } from "@/lib/services/jobs";
 import { createReview, createServiceRequest, openServiceConversation, replyToReview, transitionServiceRequest } from "@/lib/services/service-requests";
 import { chatAccess, sendMessage, startDirectConversation } from "@/lib/services/messaging";
+import { addProfileDocument, assertNationalId, removeProfileDocument, saveNationalId } from "@/lib/services/identity";
+import { NATIONAL_ID_TYPES } from "@/lib/domain/national-id";
 import { createReport } from "@/lib/services/moderation";
 import { createCompanyReview } from "@/lib/services/companies";
 import type { ServiceRequestAction } from "@/lib/domain/service-request";
@@ -38,6 +40,7 @@ import { getCurrentUser } from "@/lib/auth/session";
 export async function updateProfileAction(_: ActionResult | null, form: FormData): Promise<ActionResult> {
   return safeAction(async () => {
     const user = await assertActive();
+    await assertNationalId(user.id);
     const raw = formToObject(form);
     raw.languages = String(form.get("languages") ?? "")
       .split(",")
@@ -60,6 +63,7 @@ export async function updateProfileAction(_: ActionResult | null, form: FormData
 export async function updateWorkerProfileAction(_: ActionResult | null, form: FormData): Promise<ActionResult> {
   return safeAction(async () => {
     const user = await assertRole("WORKER");
+    await assertNationalId(user.id);
     const parsed = workerProfileSchema.safeParse(formToObject(form, ["skillIds", "areaIds"], ["seeksJobs", "offersServices"]));
     if (!parsed.success) return invalid(parsed.error);
     await updateWorkerProfile(user.id, parsed.data);
@@ -71,6 +75,7 @@ export async function updateWorkerProfileAction(_: ActionResult | null, form: Fo
 export async function upsertServiceAction(_: ActionResult | null, form: FormData): Promise<ActionResult> {
   return safeAction(async () => {
     const user = await assertRole("WORKER");
+    await assertNationalId(user.id);
     const parsed = workerServiceSchema.safeParse(formToObject(form));
     if (!parsed.success) return invalid(parsed.error);
     await upsertWorkerService(user.id, parsed.data);
@@ -91,6 +96,7 @@ export async function removeServiceAction(_: ActionResult | null, form: FormData
 export async function addPortfolioAction(_: ActionResult | null, form: FormData): Promise<ActionResult> {
   return safeAction(async () => {
     const user = await assertRole("WORKER");
+    await assertNationalId(user.id);
     const title = z.string().trim().min(2).max(100).safeParse(form.get("title"));
     if (!title.success) return { ok: false, error: "Enter a title.", fieldErrors: { title: ["Required"] } };
     const image = formFile(form, "image");
@@ -332,5 +338,46 @@ export async function requestDeletionAction(_: ActionResult | null, form: FormDa
     await db.user.update({ where: { id: user.id }, data: { deletionRequestedAt: new Date() } });
     await db.auditLog.create({ data: { actorId: user.id, action: "user.deletion_requested", entityType: "User", entityId: user.id } });
     return { ok: true, message: "Deletion request recorded. Our team will process it and contact you." };
+  });
+}
+
+// ─── National ID & profile documents ─────────────────────────────────────────
+
+/** Saves the member's National ID (required before building a profile). */
+export async function saveNationalIdAction(_: ActionResult | null, form: FormData): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await assertActive();
+    await rateLimit(`nationalid:${user.id}`, 10, 60 * 60);
+    const type = z.enum(NATIONAL_ID_TYPES).safeParse(form.get("idType"));
+    if (!type.success) return { ok: false, error: "Choose your ID type.", fieldErrors: { idType: ["Required"] } };
+    const number = z.string().trim().min(4, "Enter your ID number").max(40).safeParse(form.get("idNumber"));
+    if (!number.success) return { ok: false, error: "Enter your ID number.", fieldErrors: { idNumber: [number.error.issues[0]?.message ?? "Required"] } };
+    await saveNationalId(user, { type: type.data, number: number.data, front: formFile(form, "idFront"), back: formFile(form, "idBack") });
+    revalidatePath("/dashboard/profile");
+    return { ok: true, message: "National ID saved. You can now build your profile." };
+  });
+}
+
+export async function addDocumentAction(_: ActionResult | null, form: FormData): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await assertActive();
+    await rateLimit(`profiledoc:${user.id}`, 20, 60 * 60);
+    const kind = z.enum(["CERTIFICATE", "LICENSE", "RECOMMENDATION", "OTHER"]).parse(form.get("kind") ?? "CERTIFICATE");
+    const title = z.string().trim().min(2, "Give the document a title").max(100).safeParse(form.get("title"));
+    if (!title.success) return { ok: false, error: "Give the document a title.", fieldErrors: { title: ["Required"] } };
+    const file = formFile(form, "file");
+    if (!file) return { ok: false, error: "Choose a file (PDF, JPG or PNG).", fieldErrors: { file: ["Required"] } };
+    await addProfileDocument(user, { kind, title: title.data, file });
+    revalidatePath("/dashboard/profile");
+    return { ok: true, message: "Document added." };
+  });
+}
+
+export async function removeDocumentAction(_: ActionResult | null, form: FormData): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await assertActive();
+    await removeProfileDocument(user, z.string().min(1).max(40).parse(form.get("id")));
+    revalidatePath("/dashboard/profile");
+    return { ok: true, message: "Document removed." };
   });
 }

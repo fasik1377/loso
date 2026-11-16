@@ -178,5 +178,13 @@ export async function resetPassword(token: string, newPassword: string): Promise
 export async function changePassword(userId: string, current: string, next: string): Promise<void> {
   const user = await db.user.findUniqueOrThrow({ where: { id: userId } });
   if (!(await verifyPassword(current, user.passwordHash))) throw new AppError("Your current password is incorrect.");
-  await db.user.update({ where: { id: userId }, data: { passwordHash: await hashPassword(next) } });
+  if (current === next) throw new AppError("Choose a password that is different from your current one.");
+  await db.user.update({ where: { id: userId }, data: { passwordHash: await hashPassword(next), mustChangePassword: false } });
+  await audit({ actorId: userId, action: "user.password_change", entityType: "User", entityId: userId });
+}
+
+/** Re-authentication for sensitive actions: confirms the signed-in person knows the password. */
+export async function confirmPassword(userId: string, password: string): Promise<void> {
+  const user = await db.user.findUniqueOrThrow({ where: { id: userId }, select: { passwordHash: true } });
+  if (!password || !(await verifyPassword(password, user.passwordHash))) throw new AppError("Your password is incorrect.", "UNAUTHORIZED");
 }

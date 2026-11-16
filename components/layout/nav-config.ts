@@ -1,5 +1,5 @@
 import type { Permission } from "@/lib/domain/permissions";
-import { hasPermission, isStaff } from "@/lib/domain/permissions";
+import { isStaff } from "@/lib/domain/permissions";
 import type { Role } from "@/lib/generated/prisma";
 
 export interface NavItem {
@@ -14,8 +14,11 @@ export interface NavGroup {
   items: NavItem[];
 }
 
-/** Each role gets its own navigation; a user with several roles sees each relevant group. */
-export function navFor(roles: Role[]): NavGroup[] {
+/**
+ * Each role gets its own navigation; a user with several roles sees each relevant group.
+ * Admin items follow the user's effective privileges (customized by the super admin).
+ */
+export function navFor(roles: Role[], permissions: readonly Permission[] = []): NavGroup[] {
   const groups: NavGroup[] = [];
   const common: NavItem[] = [
     { href: "/dashboard/messages", label: "Messages", icon: "message", badge: "messages" },
@@ -78,8 +81,9 @@ export function navFor(roles: Role[]): NavGroup[] {
       { href: "/admin/categories", label: "Categories & locations", icon: "tags", perm: "taxonomy.manage" },
       { href: "/admin/settings", label: "Platform settings", icon: "settings", perm: "settings.manage" },
       { href: "/admin/audit-logs", label: "Audit log", icon: "scroll", perm: "audit.view" },
+      { href: "/admin/staff", label: "Admins & access", icon: "shield", perm: "roles.manage" },
     ];
-    groups.unshift({ title: "Administration", items: admin.filter((i) => hasPermission(roles, i.perm)) });
+    if (permissions.includes("admin.access")) groups.unshift({ title: "Administration", items: admin.filter((i) => permissions.includes(i.perm)) });
   }
   // De-duplicate hrefs across groups (e.g. a worker who is also a customer).
   const seen = new Set<string>();

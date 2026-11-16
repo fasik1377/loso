@@ -1,7 +1,7 @@
 import "server-only";
 import { redirect } from "next/navigation";
 import { AppError, forbidden } from "@/lib/errors";
-import { hasPermission, isStaff, type Permission } from "@/lib/domain/permissions";
+import { isStaff, userCan, type Permission } from "@/lib/domain/permissions";
 import type { Role } from "@/lib/generated/prisma";
 import { getCurrentUser, type SessionUser } from "./session";
 
@@ -22,6 +22,8 @@ export async function requireUserPage(): Promise<SessionUser> {
 export async function requireActivePage(): Promise<SessionUser> {
   const user = await requireUserPage();
   if (user.status !== "ACTIVE") redirect("/account-status");
+  // Accounts created with a temporary password must choose their own before anything else.
+  if (user.mustChangePassword) redirect("/account/password");
   return user;
 }
 
@@ -33,7 +35,7 @@ export async function requireRolePage(...roles: Role[]): Promise<SessionUser> {
 
 export async function requirePermissionPage(permission: Permission): Promise<SessionUser> {
   const user = await requireActivePage();
-  if (!hasPermission(user.roles, permission)) redirect(isStaff(user.roles) ? "/admin" : "/dashboard");
+  if (!userCan(user, permission)) redirect(isStaff(user.roles) && userCan(user, "admin.access") ? "/admin" : "/dashboard");
   return user;
 }
 
@@ -46,6 +48,7 @@ export async function assertUser(): Promise<SessionUser> {
 export async function assertActive(): Promise<SessionUser> {
   const user = await assertUser();
   if (user.status !== "ACTIVE") throw forbidden("Your account must be active to do this.");
+  if (user.mustChangePassword) throw forbidden("Please choose a new password first.");
   return user;
 }
 
@@ -57,14 +60,15 @@ export async function assertRole(...roles: Role[]): Promise<SessionUser> {
 
 export async function assertPermission(permission: Permission): Promise<SessionUser> {
   const user = await assertActive();
-  if (!hasPermission(user.roles, permission)) throw forbidden();
+  if (!userCan(user, permission)) throw forbidden();
   return user;
 }
 
 /** Where to send a user right after login, based on status and primary role. */
-export function homePathFor(user: Pick<SessionUser, "status" | "roles">): string {
+export function homePathFor(user: Pick<SessionUser, "status" | "roles" | "permissions" | "mustChangePassword">): string {
   if (user.status !== "ACTIVE") return "/account-status";
-  if (isStaff(user.roles)) return "/admin";
+  if (user.mustChangePassword) return "/account/password";
+  if (isStaff(user.roles) && userCan(user, "admin.access")) return "/admin";
   if (user.roles.includes("EMPLOYER")) return "/employer/dashboard";
   return "/dashboard";
 }

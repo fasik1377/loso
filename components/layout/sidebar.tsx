@@ -19,6 +19,7 @@ import {
   Headphones,
   Plus,
   ScrollText,
+  ShieldCheck,
   Search,
   Settings,
   Star,
@@ -54,6 +55,7 @@ const ICONS = {
   flag: Flag,
   tags: Tags,
   scroll: ScrollText,
+  shield: ShieldCheck,
 } as const;
 
 /** Polls unread counts every 30s (basic polling — no realtime provider configured). */

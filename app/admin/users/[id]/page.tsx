@@ -4,9 +4,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePermissionPage } from "@/lib/auth/guards";
 import { db } from "@/lib/db";
-import { hasPermission, type Permission } from "@/lib/domain/permissions";
+import { userCan, type Permission } from "@/lib/domain/permissions";
 import { STAGE_INFO, canActivate, deriveAccountStage, type AccountSnapshot } from "@/lib/domain/account";
 import { fileUrl } from "@/lib/services/files";
+import { nationalIdForStaff } from "@/lib/services/identity";
+import { NATIONAL_ID_LABELS } from "@/lib/domain/national-id";
 import { formatMoney, formatRange } from "@/lib/money";
 import { formatDate, formatDateTime, humanize } from "@/lib/format";
 import {
@@ -25,7 +27,7 @@ const STAGE_TONE = { neutral: "neutral", warning: "warning", success: "success",
 
 export default async function AdminUserDetailPage({ params }: PageProps<"/admin/users/[id]">) {
   const viewer = await requirePermissionPage("users.view");
-  const can = (p: Permission) => hasPermission(viewer.roles, p);
+  const can = (p: Permission) => userCan(viewer, p);
   const { id } = await params;
 
   const user = await db.user.findUnique({
@@ -76,6 +78,11 @@ export default async function AdminUserDetailPage({ params }: PageProps<"/admin/
   // Names of the staff who reviewed individual transactions (no relation on the model).
   const verifierIds = [...new Set((payment?.transactions ?? []).map((t) => t.verifiedById).filter((x): x is string => !!x))];
   const showAudit = can("audit.view");
+  // National ID and private documents: only for staff who verify identities (each view is audited).
+  const canVerify = can("verifications.review");
+  const [nationalId, documents] = canVerify
+    ? await Promise.all([nationalIdForStaff(viewer, user.id), db.profileDocument.findMany({ where: { userId: user.id }, orderBy: { createdAt: "desc" } })])
+    : [null, []];
   const [verifiers, auditEntries] = await Promise.all([
     verifierIds.length ? db.user.findMany({ where: { id: { in: verifierIds } }, select: { id: true, fullName: true } }) : Promise.resolve([]),
     showAudit
@@ -242,6 +249,45 @@ export default async function AdminUserDetailPage({ params }: PageProps<"/admin/
             )}
           </CardBody>
         </Card>
+      )}
+
+      {canVerify && (
+        <>
+          <SectionTitle title="National ID & documents" description="Private. Your viewing is recorded in the audit log." />
+          <Card>
+            <CardBody className="space-y-3 text-sm">
+              {nationalId ? (
+                <dl className="grid gap-2 sm:grid-cols-[10rem_1fr]">
+                  <dt className="text-muted">ID type</dt>
+                  <dd className="font-medium text-ink">{NATIONAL_ID_LABELS[nationalId.type]}</dd>
+                  <dt className="text-muted">ID number</dt>
+                  <dd className="font-mono font-semibold tracking-wider text-ink">{nationalId.number}</dd>
+                  <dt className="text-muted">Saved</dt>
+                  <dd className="text-ink">{formatDateTime(nationalId.submittedAt)}</dd>
+                  <dt className="text-muted">Photos</dt>
+                  <dd className="flex flex-wrap gap-3">
+                    <FileLink href={fileUrl(nationalId.frontFileId)}>Front / photo page</FileLink>
+                    {nationalId.backFileId && <FileLink href={fileUrl(nationalId.backFileId)}>Back</FileLink>}
+                  </dd>
+                </dl>
+              ) : (
+                <p className="text-muted">No National ID saved yet. This member can&apos;t build a profile until they add one.</p>
+              )}
+              {documents.length > 0 && (
+                <div className="border-t border-line pt-3">
+                  <p className="mb-2 font-medium text-ink">Profile documents</p>
+                  <ul className="space-y-1">
+                    {documents.map((d) => (
+                      <li key={d.id}>
+                        <FileLink href={fileUrl(d.fileId)}>{d.title}</FileLink> <span className="text-xs text-muted">· {humanize(d.kind)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </CardBody>
+          </Card>
+        </>
       )}
 
       <SectionTitle title="Verification submissions" />
