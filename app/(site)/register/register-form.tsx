@@ -14,11 +14,11 @@ type AccountType = RegisterInput["accountType"];
 
 const TYPES: { value: AccountType; title: string; text: string; icon: typeof User }[] = [
   { value: "WORKER", title: "Worker / Job seeker", text: "Find jobs or offer your services. Registration fee + admin verification required.", icon: Briefcase },
-  { value: "CUSTOMER", title: "Customer", text: "Find and hire skilled workers. Free, admin approval required.", icon: User },
+  { value: "CUSTOMER", title: "Customer", text: "Free and instant. Chat with workers, track jobs and leave reviews.", icon: User },
   { value: "EMPLOYER", title: "Employer / Company", text: "Post vacancies and recruit. Admin verification of your business required.", icon: Building2 },
 ];
 
-export function RegisterForm({ initialType }: { initialType: AccountType }) {
+export function RegisterForm({ initialType, next, defaultPhone }: { initialType: AccountType; next?: string; defaultPhone?: string }) {
   const [serverError, setServerError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const {
@@ -30,7 +30,7 @@ export function RegisterForm({ initialType }: { initialType: AccountType }) {
     formState: { errors },
   } = useForm<RegisterInput>({
     resolver: zodResolver(registerSchema),
-    defaultValues: { accountType: initialType, seeksJobs: true, offersServices: false, employerType: "COMPANY" },
+    defaultValues: { accountType: initialType, seeksJobs: true, offersServices: false, employerType: "COMPANY", ...(defaultPhone ? { phone: defaultPhone } : {}) },
   });
   const type = watch("accountType");
   const [phoneStatus, setPhoneStatus] = useState<"idle" | "checking" | "taken" | "available">("idle");
@@ -56,7 +56,7 @@ export function RegisterForm({ initialType }: { initialType: AccountType }) {
     }
     setServerError(null);
     startTransition(async () => {
-      const res = await registerAction(values);
+      const res = await registerAction(values, next);
       // On success the action redirects; we only get here on failure.
       if (res && !res.ok) {
         setServerError(res.error);

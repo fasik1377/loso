@@ -7,6 +7,7 @@ import { normalizePhone } from "@/lib/phone";
 import { slugify } from "@/lib/format";
 import { getSettings } from "@/lib/settings";
 import { audit } from "@/lib/audit";
+import { claimLeadsForPhone } from "./leads";
 import { Prisma, type Role } from "@/lib/generated/prisma";
 import type { z } from "zod";
 import type { registerSchema } from "@/lib/validation/schemas";
@@ -21,7 +22,9 @@ const RESET_TTL_MS = 60 * 60 * 1000;
  * Registration policy:
  *  - WORKER:   account PENDING; registration fee obligation created from current settings;
  *              must pay (staff-verified) AND pass document verification before activation.
- *  - CUSTOMER: account PENDING (no fee, no documents); an administrator approves it before use.
+ *  - CUSTOMER: ACTIVE immediately (no fee, no documents, no approval). Browsing and calling workers
+ *              need no account at all; an account is only needed to chat, rate and write feedback.
+ *              Earlier "call for a job" requests made with the same phone are linked to the account.
  *  - EMPLOYER: account PENDING; must upload business documents and be verified + activated by
  *              an administrator before using Looso. The company starts as PENDING_REVIEW.
  * Staff roles are never assignable here.
@@ -50,8 +53,9 @@ export async function registerUser(data: RegisterData): Promise<{ userId: string
         phone: data.phone,
         email: data.email ?? null,
         passwordHash,
-        // Every new account must be approved by an administrator before it can use Looso.
-        status: "PENDING",
+        // Workers and employers are approved by an administrator; customers can start right away.
+        status: data.accountType === "CUSTOMER" ? "ACTIVE" : "PENDING",
+        activatedAt: data.accountType === "CUSTOMER" ? new Date() : null,
         roles: { create: roles.map((role) => ({ role })) },
         profile: { create: {} },
       },
@@ -97,6 +101,8 @@ export async function registerUser(data: RegisterData): Promise<{ userId: string
       throw e;
     });
 
+  // Link earlier phone call requests (made without an account) to the new customer.
+  if (data.accountType === "CUSTOMER") await claimLeadsForPhone(user.id, data.phone).catch(() => undefined);
   return { userId: user.id };
 }
 

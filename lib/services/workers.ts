@@ -95,9 +95,12 @@ export async function searchWorkers(s: WorkerSearch, pageSize = 12) {
 /**
  * Phone numbers are not public by default. The owner chooses who can see them:
  * HIDDEN (in-app messages only), CONNECTIONS (people with an accepted request/active application),
- * or REGISTERED_USERS (any active signed-in user).
+ * REGISTERED_USERS (any active signed-in user), or PUBLIC (anyone, so customers can call
+ * without an account — what most workers want).
  */
 export async function canSeeContact(viewer: SessionUser | null, ownerId: string, visibility: ContactVisibility): Promise<boolean> {
+  // PUBLIC: the owner wants calls from anyone, including visitors without an account.
+  if (visibility === "PUBLIC") return true;
   if (!viewer || viewer.status !== "ACTIVE") return false;
   if (viewer.id === ownerId) return true;
   if (visibility === "HIDDEN") return false;

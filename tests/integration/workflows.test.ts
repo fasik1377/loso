@@ -95,6 +95,7 @@ describe.skipIf(!enabled)("workflows (database)", async () => {
   afterAll(async () => {
     await db.auditLog.deleteMany({ where: { OR: [{ actorId: { in: created } }, { entityId: { in: created } }] } });
     await db.job.deleteMany({ where: { postedById: { in: created } } });
+    await db.jobLead.deleteMany({ where: { OR: [{ workerId: { in: created } }, { customerId: { in: created } }] } });
     // Support chats are owned by (not linked to) their member, so remove them explicitly.
     const support = await db.conversation.findMany({ where: { kind: "SUPPORT", ownerId: { in: created } }, select: { id: true } });
     await db.message.deleteMany({ where: { conversationId: { in: support.map((c) => c.id) } } });
@@ -280,16 +281,52 @@ describe.skipIf(!enabled)("workflows (database)", async () => {
     }
   });
 
-  it("customers pay no fee but still need admin approval before using Looso", async () => {
-    const admin = await staff();
+  it("customers sign up free and are active immediately (no fee, no approval)", async () => {
     const id = await register("CUSTOMER");
-    let snap = await accounts.getAccountSnapshot(id);
-    expect(snap.user.status).toBe("PENDING");
-    expect(snap.stage).toBe("AWAITING_ACTIVATION");
-    expect(snap.payment).toBeNull();
-    await accounts.activateUser(admin, id);
-    snap = await accounts.getAccountSnapshot(id);
+    const snap = await accounts.getAccountSnapshot(id);
     expect(snap.user.status).toBe("ACTIVE");
+    expect(snap.stage).toBe("ACTIVE");
+    expect(snap.payment).toBeNull();
+    // Workers still wait for approval.
+    expect((await accounts.getAccountSnapshot(await register("WORKER"))).user.status).toBe("PENDING");
+  });
+
+  it("call for a job: visitors call without an account; signing up later links the request so they can rate", async () => {
+    const leads = await import("@/lib/services/leads");
+    const { user: worker, categoryId } = await activeWorker();
+    await db.userProfile.update({ where: { userId: worker.id }, data: { nationalIdSubmittedAt: new Date(), phoneVisibility: "PUBLIC" } });
+
+    // A visitor (no account) asks for a job and gets the worker's number (worker allows calls).
+    const callerPhone = phone();
+    const r = await leads.createJobLead(null, { workerId: worker.id, categoryId, description: "Leaking pipe under the sink", preferredTime: "Today", name: "Visitor Caller", phone: callerPhone });
+    expect(r.phone).toBe(worker.phone);
+    expect(r.serviceRequestId).toBeNull();
+    expect(await db.notification.count({ where: { userId: worker.id, link: "/dashboard/leads" } })).toBe(1);
+    // A repeat request updates the same lead instead of spamming the worker.
+    await leads.createJobLead(null, { workerId: worker.id, categoryId, description: "Leaking pipe under the sink, urgent", name: "Visitor Caller", phone: callerPhone });
+    expect(await leads.countNewLeads(worker.id)).toBe(1);
+
+    // Private numbers: a call-back is requested instead.
+    await db.userProfile.update({ where: { userId: worker.id }, data: { phoneVisibility: "HIDDEN" } });
+    const hidden = await leads.createJobLead(null, { workerId: worker.id, categoryId, description: "Install a new kitchen tap", name: "Second Caller", phone: phone() });
+    expect(hidden.phone).toBeNull();
+
+    // The visitor signs up with the same phone: the request becomes a tracked job on their account.
+    const customerId = await register("CUSTOMER", { phone: callerPhone });
+    const lead = await db.jobLead.findFirstOrThrow({ where: { customerPhone: callerPhone } });
+    expect(lead.customerId).toBe(customerId);
+    expect(lead.serviceRequestId).toBeTruthy();
+
+    // Worker marks them hired → the job is accepted; after completion the customer can rate.
+    await leads.updateLeadStatus(worker, lead.id, "HIRED");
+    const job = await db.serviceRequest.findUniqueOrThrow({ where: { id: lead.serviceRequestId! } });
+    expect(job.status).toBe("ACCEPTED");
+    const customer = await sessionUser(customerId);
+    await sr.transitionServiceRequest(worker, job.id, "start");
+    await sr.transitionServiceRequest(worker, job.id, "markFinished");
+    await sr.transitionServiceRequest(customer, job.id, "confirmComplete");
+    await sr.createReview(customer, { serviceRequestId: job.id, rating: 5, comment: "Fixed quickly after my call." });
+    expect((await db.workerProfile.findUniqueOrThrow({ where: { userId: worker.id } })).ratingCount).toBe(1);
   });
 
   it("service request lifecycle and one review per completed request", async () => {

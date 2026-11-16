@@ -187,8 +187,8 @@ export const en = {
         "title": "Customers",
         "summary": "Hire trusted local professionals.",
         "steps": [
-          "Sign up for free with your mobile number.",
-          "An administrator approves your account.",
+          "Browse workers and call one for a job — no account needed.",
+          "Sign up free (instant, no approval) to chat, track the job and rate.",
           "Search for a service or a worker near you.",
           "Send a request and agree on the details in the chat.",
           "Confirm when the work is done and leave a review."
@@ -332,7 +332,7 @@ export const en = {
     signIn: "Sign in",
     signingIn: "Signing in…",
     resetDone: "Your password was changed. Sign in with your new password.",
-    verificationNote: "Every new account can be used once an administrator approves it.",
+    verificationNote: "Workers and employers are approved by an administrator. Customers can start right away.",
     welcomeBack: "Welcome back",
     loginSubtitle: "One sign-in for job seekers, customers, employers and administrators.",
     identifierHint: "The mobile number you registered with, e.g. 0911 234 567.",

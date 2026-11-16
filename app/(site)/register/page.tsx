@@ -18,6 +18,8 @@ async function RegisterPageContent({ searchParams }: PageProps<"/register">) {
   if (user) redirect(homePathFor(user));
   const type = str(sp, "type");
   const initial = type === "employer" ? "EMPLOYER" : type === "customer" ? "CUSTOMER" : "WORKER";
+  const next = str(sp, "next", 200);
+  const phone = str(sp, "phone", 20);
   return (
     <div className="mx-auto max-w-2xl px-4 py-10 sm:px-6">
       <h1 className="text-2xl font-bold text-ink">Join Looso</h1>
@@ -26,7 +28,7 @@ async function RegisterPageContent({ searchParams }: PageProps<"/register">) {
       </p>
       <Card className="mt-6">
         <CardBody>
-          <RegisterForm initialType={initial} />
+          <RegisterForm initialType={initial} next={next} defaultPhone={phone} />
         </CardBody>
       </Card>
     </div>

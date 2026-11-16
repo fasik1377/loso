@@ -24,6 +24,8 @@ import { workerBadges } from "@/lib/domain/ranking";
 import { ReportButton } from "@/components/marketplace/report-button";
 import { AdSlot } from "@/components/marketplace/ad-slot";
 import { ServiceRequestForm } from "./service-request-form";
+import { CallWorker } from "@/components/marketplace/call-worker";
+import { AuthGate, ShareButton } from "@/components/marketplace/auth-gate";
 
 export async function generateMetadata({ params }: PageProps<"/workers/[id]">): Promise<Metadata> {
   const { id } = await params;
@@ -42,10 +44,11 @@ export async function generateMetadata({ params }: PageProps<"/workers/[id]">): 
   return { title, description, alternates: { canonical: `/workers/${id}` }, openGraph: { type: "profile", url: `/workers/${id}`, title: `${title} | Looso`, description } };
 }
 
-async function WorkerProfilePageContent({ params }: PageProps<"/workers/[id]">) {
+async function WorkerProfilePageContent({ params, searchParams }: PageProps<"/workers/[id]">) {
   await connection(); // live data: render per request
   const { id } = await params;
   const viewer = await getCurrentUser();
+  const autoCall = (await searchParams).call === "1";
   const worker = await getPublicWorker(id).catch((e) => {
     if (e instanceof AppError) notFound();
     throw e;
@@ -65,7 +68,7 @@ async function WorkerProfilePageContent({ params }: PageProps<"/workers/[id]">) 
   const recommendShare = wp.ratingCount > 0 ? Math.round(((wp.recommendCount ?? 0) / wp.ratingCount) * 100) : null;
 
   return (
-    <div className="mx-auto grid max-w-6xl gap-6 px-4 py-8 sm:px-6 lg:grid-cols-[1fr_360px]">
+    <div className="mx-auto grid max-w-6xl gap-6 px-4 pb-28 pt-8 sm:px-6 lg:grid-cols-[1fr_360px] lg:pb-8">
       <div className="space-y-6">
         <Card>
           <CardBody>
@@ -212,28 +215,50 @@ async function WorkerProfilePageContent({ params }: PageProps<"/workers/[id]">) 
             <p className="text-sm text-muted">Starting price</p>
             <p className="text-xl font-bold text-brand">{price ?? "Price on request"}</p>
             <p className="text-xs text-muted">Pricing: {humanize(wp.pricingMethod)}{wp.availabilityNote ? ` · ${wp.availabilityNote}` : ""}</p>
+            <p className="flex items-center gap-2 text-sm font-medium">
+              <span className="relative flex h-2.5 w-2.5" aria-hidden="true">
+                {wp.availability === "AVAILABLE" && <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-teal opacity-60" />}
+                <span className={`relative inline-flex h-2.5 w-2.5 rounded-full ${wp.availability === "AVAILABLE" ? "bg-teal" : wp.availability === "BUSY" ? "bg-gold" : "bg-muted"}`} />
+              </span>
+              <span className={wp.availability === "AVAILABLE" ? "text-teal-700" : "text-muted"}>{wp.availability === "AVAILABLE" ? "Available for work" : humanize(wp.availability)}</span>
+            </p>
             {isSelf ? (
               <ButtonLink href="/dashboard/profile" variant="outline" className="w-full">Edit my profile</ButtonLink>
-            ) : !viewer ? (
-              <>
-                <ButtonLink href={`/login?next=/workers/${worker.id}`} className="w-full">Sign in to contact</ButtonLink>
-                <p className="text-center text-xs text-muted">Customers register for free.</p>
-              </>
-            ) : viewer.status !== "ACTIVE" ? (
-              <Alert tone="warning">Your account must be active to contact workers.</Alert>
             ) : (
               <>
-                <form action={contactUserAction}>
-                  <input type="hidden" name="userId" value={worker.id} />
-                  <Button variant="outline" className="w-full"><MessageSquare className="h-4 w-4" /> Send a message</Button>
-                </form>
-                {showPhone ? (
-                  <a href={`tel:${worker.phone}`} className="flex w-full items-center justify-center gap-2 rounded-lg border border-line py-2 text-sm font-semibold text-brand hover:bg-canvas">
-                    <Phone className="h-4 w-4" /> Call {formatPhone(worker.phone)}
-                  </a>
-                ) : (
-                  <p className="text-xs text-muted">Phone number is shared only according to this worker&apos;s privacy settings — usually after they accept your request.</p>
+                {wp.availability !== "UNAVAILABLE" && wp.services.length > 0 && (
+                  <CallWorker
+                    workerId={worker.id}
+                    workerName={worker.fullName}
+                    services={wp.services.map((s) => ({ value: s.categoryId, label: s.title }))}
+                    available={wp.availability === "AVAILABLE"}
+                    signedIn={viewer?.status === "ACTIVE"}
+                    autoOpen={autoCall}
+                    className="w-full"
+                  />
                 )}
+                {viewer?.status === "ACTIVE" ? (
+                  <form action={contactUserAction}>
+                    <input type="hidden" name="userId" value={worker.id} />
+                    <Button variant="outline" className="w-full"><MessageSquare className="h-4 w-4" /> Send a message</Button>
+                  </form>
+                ) : viewer ? (
+                  <Alert tone="warning">Your account must be active to message workers.</Alert>
+                ) : (
+                  <AuthGate
+                    reason={`Sign up to chat with ${worker.fullName.split(" ")[0]}, follow your job and rate the work afterwards.`}
+                    returnTo={`/workers/${worker.id}`}
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-line py-2.5 text-sm font-semibold text-ink hover:bg-canvas"
+                  >
+                    <MessageSquare className="h-4 w-4" aria-hidden="true" /> Send a message
+                  </AuthGate>
+                )}
+                {showPhone && (
+                  <a href={`tel:${worker.phone}`} className="flex w-full items-center justify-center gap-2 text-sm font-semibold text-brand hover:underline">
+                    <Phone className="h-4 w-4" aria-hidden="true" /> {formatPhone(worker.phone)}
+                  </a>
+                )}
+                <ShareButton title={`${worker.fullName} on Looso`} path={`/workers/${worker.id}`} className="w-full" />
               </>
             )}
           </CardBody>
@@ -256,6 +281,32 @@ async function WorkerProfilePageContent({ params }: PageProps<"/workers/[id]">) 
         {viewer && !isSelf && <ReportButton targetType="USER" targetId={worker.id} label="Report this profile" />}
         {!viewer && <p className="text-center text-xs text-muted"><Link href="/help#safety" className="underline">Safety tips</Link> for hiring workers</p>}
       </aside>
+
+      {/* Phones: keep the two main actions within thumb reach. */}
+      {!isSelf && wp.availability !== "UNAVAILABLE" && wp.services.length > 0 && (
+        <div className="fixed inset-x-0 bottom-0 z-30 flex gap-2 border-t border-line bg-card/95 p-3 shadow-[0_-8px_24px_rgb(0_0_0/0.08)] backdrop-blur lg:hidden">
+          <CallWorker
+            workerId={worker.id}
+            workerName={worker.fullName}
+            services={wp.services.map((s) => ({ value: s.categoryId, label: s.title }))}
+            available={wp.availability === "AVAILABLE"}
+            signedIn={viewer?.status === "ACTIVE"}
+            className="flex-1"
+          />
+          {viewer?.status === "ACTIVE" ? (
+            <form action={contactUserAction}>
+              <input type="hidden" name="userId" value={worker.id} />
+              <Button variant="outline" className="h-full px-4" aria-label="Send a message"><MessageSquare className="h-5 w-5" /></Button>
+            </form>
+          ) : (
+            !viewer && (
+              <AuthGate reason="Sign up to chat with this worker." returnTo={`/workers/${worker.id}`} className="inline-flex items-center justify-center rounded-xl border border-line px-4 text-ink">
+                <MessageSquare className="h-5 w-5" aria-label="Send a message" />
+              </AuthGate>
+            )
+          )}
+        </div>
+      )}
     </div>
   );
 }

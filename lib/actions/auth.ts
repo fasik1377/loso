@@ -16,15 +16,20 @@ import { invalid, safeAction } from "./safe";
 import { assertUser } from "@/lib/auth/guards";
 import { z } from "zod";
 
-export async function registerAction(input: RegisterInput): Promise<ActionResult> {
+export async function registerAction(input: RegisterInput, next?: string): Promise<ActionResult> {
   return safeAction(async () => {
     await rateLimit(`register:${await clientIp()}`, 5, 60 * 60);
     const parsed = registerSchema.safeParse(input);
     if (!parsed.success) return invalid(parsed.error);
     const { userId } = await registerUser(parsed.data);
     await createSession(userId);
-    // Job seekers and employers wait for admin verification on the status page.
-    redirect("/account-status"); // every new account waits for admin approval
+    // Customers can start right away (back to where they were, e.g. a worker to chat with or rate);
+    // job seekers and employers wait for admin verification on the status page.
+    if (parsed.data.accountType === "CUSTOMER") {
+      const safeNext = next && next.startsWith("/") && !next.startsWith("//") ? next : "/dashboard";
+      redirect(safeNext);
+    }
+    redirect("/account-status");
   });
 }
 

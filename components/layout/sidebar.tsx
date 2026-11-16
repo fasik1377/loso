@@ -17,6 +17,7 @@ import {
   Menu,
   MessageSquare,
   Headphones,
+  PhoneCall,
   Plus,
   ScrollText,
   ShieldCheck,
@@ -42,6 +43,7 @@ const ICONS = {
   star: Star,
   message: MessageSquare,
   headphones: Headphones,
+  phone: PhoneCall,
   bell: Bell,
   settings: Settings,
   search: Search,
@@ -60,7 +62,7 @@ const ICONS = {
 
 /** Polls unread counts every 30s (basic polling — no realtime provider configured). */
 function useCounts() {
-  const [counts, setCounts] = useState({ messages: 0, notifications: 0 });
+  const [counts, setCounts] = useState({ messages: 0, notifications: 0, leads: 0 });
   useEffect(() => {
     let alive = true;
     const load = () =>

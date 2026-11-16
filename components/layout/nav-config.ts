@@ -6,7 +6,7 @@ export interface NavItem {
   href: string;
   label: string;
   icon: string; // lucide icon key, resolved in the client sidebar
-  badge?: "messages" | "notifications";
+  badge?: "messages" | "notifications" | "leads";
 }
 
 export interface NavGroup {
@@ -35,6 +35,7 @@ export function navFor(roles: Role[], permissions: readonly Permission[] = []): 
         { href: "/dashboard/profile", label: "My profile & services", icon: "user" },
         { href: "/dashboard/jobs", label: "Jobs for me", icon: "briefcase" },
         { href: "/dashboard/applications", label: "My applications", icon: "file" },
+        { href: "/dashboard/leads", label: "Call requests", icon: "phone", badge: "leads" },
         { href: "/dashboard/service-requests", label: "Service requests", icon: "wrench" },
         { href: "/dashboard/reviews", label: "Reviews", icon: "star" },
       ],

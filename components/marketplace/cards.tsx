@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Briefcase, Building2, Clock, MapPin, Sparkles } from "lucide-react";
+import { Briefcase, Building2, Clock, MapPin, PhoneCall, Sparkles } from "lucide-react";
 import { Avatar, Badge, Card, cx } from "@/components/ui/primitives";
 import { workerBadges } from "@/lib/domain/ranking";
 import { WorkerBadges } from "./worker-badges";
@@ -129,6 +129,17 @@ export function WorkerCard({ worker, pick }: { worker: WorkerCardData; pick?: nu
         <span>{worker.completedCount} completed on Looso</span>
         <span className={worker.availability === "AVAILABLE" ? "font-medium text-success" : ""}>{humanize(worker.availability)}</span>
       </div>
+      {worker.availability !== "UNAVAILABLE" && (
+        <div className="relative z-10 mt-4 flex gap-2 border-t border-line pt-3">
+          {/* Opens the worker's profile with the "Call for a job" dialog already open. */}
+          <Link href={`/workers/${worker.user.id}?call=1`} className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-gold px-3 py-2 text-sm font-semibold text-on-gold transition-colors hover:bg-gold-400">
+            <PhoneCall className="h-4 w-4" aria-hidden="true" /> Call for a job
+          </Link>
+          <Link href={`/workers/${worker.user.id}`} className="inline-flex items-center justify-center rounded-lg border border-line px-3 py-2 text-sm font-medium text-ink hover:bg-canvas">
+            Profile
+          </Link>
+        </div>
+      )}
     </Card>
   );
 }

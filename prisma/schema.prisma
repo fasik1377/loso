@@ -39,6 +39,7 @@ enum ContactVisibility {
   HIDDEN
   CONNECTIONS // people with an accepted service request / active application with this user
   REGISTERED_USERS
+  PUBLIC // anyone, including visitors (workers who want calls)
 }
 
 model User {
@@ -303,6 +304,34 @@ enum ProfileDocumentKind {
   LICENSE
   RECOMMENDATION
   OTHER
+}
+
+/// "Call for a job": a visitor or customer asks a worker for a specific job by phone.
+/// Works without an account; if the caller signs up later with the same phone, it is linked.
+model JobLead {
+  id               String     @id @default(cuid()) @map("_id")
+  workerId         String
+  customerId       String?
+  customerName     String
+  customerPhone    String // E.164
+  categoryId       String?
+  description      String
+  preferredTime    String?
+  status           LeadStatus @default(NEW)
+  serviceRequestId String?
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+
+  @@index([workerId, status, createdAt])
+  @@index([customerPhone])
+  @@index([customerId])
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  HIRED
+  DECLINED
 }
 
 model UserProfile {

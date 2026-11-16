@@ -123,9 +123,11 @@ reference can be claimed only once (unique index on `(provider, providerReferenc
 conditional updates, so a payment cannot be processed twice. Verified payments get a receipt
 number. No card data is ever handled. **Nothing is marked as paid automatically.**
 
-**Every new account starts pending and must be approved by an administrator** before it can be used.
-Customers register for free (no fee, no documents) and appear under "Awaiting approval" on the admin
-overview. Employers upload business documents, and the company must be verified before jobs can be published.
+**Workers and employers must register and are approved by an administrator.** Customers don't need an
+account to browse or to call a worker ("Call for a job": the worker's number is shown if their privacy
+setting allows, otherwise a call-back is requested and appears in the worker's **Call requests**).
+Signing up is free and instant (no approval) and is required only to chat, follow a job and review;
+earlier call requests made with the same phone are linked to the new account. Employers upload business documents, and the company must be verified before jobs can be published.
 
 **Service requests**: Requested → Accepted → In Progress → Completed, plus Declined and Cancelled
 (`lib/domain/service-request.ts`). Only the worker can accept or start. Only the customer can

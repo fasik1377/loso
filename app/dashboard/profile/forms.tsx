@@ -53,6 +53,7 @@ export function BasicProfileForm({
             { value: "HIDDEN", label: "Nobody — messages only" },
             { value: "CONNECTIONS", label: "Only people I'm working with (accepted requests, shortlisted applications)" },
             { value: "REGISTERED_USERS", label: "Any signed-in Looso user" },
+                { value: "PUBLIC", label: "Anyone — visitors can call me for jobs (recommended for workers)" },
           ]}
         />
       </Field>

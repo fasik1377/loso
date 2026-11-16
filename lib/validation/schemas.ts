@@ -91,7 +91,7 @@ export const profileSchema = z.object({
   bio: optionalText(1000),
   locationId: optionalText(40),
   languages: z.array(trimmed(30)).max(8).default([]),
-  phoneVisibility: z.enum(["HIDDEN", "CONNECTIONS", "REGISTERED_USERS"]),
+  phoneVisibility: z.enum(["HIDDEN", "CONNECTIONS", "REGISTERED_USERS", "PUBLIC"]),
 });
 
 const moneyMajor = z
