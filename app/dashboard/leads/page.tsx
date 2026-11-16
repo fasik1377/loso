@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Clock, PhoneCall, PhoneIncoming, Wrench } from "lucide-react";
+import { Clock, MapPin, Navigation, PhoneCall, PhoneIncoming, Wrench } from "lucide-react";
+import { distanceKm, formatDistance, googleDirectionsUrl, googleMapsUrl } from "@/lib/domain/geo";
 import { requireRolePage } from "@/lib/auth/guards";
 import { listLeads } from "@/lib/services/leads";
 import { updateLeadAction } from "@/lib/actions/leads";
 import { formatPhone } from "@/lib/phone";
 import { timeAgo } from "@/lib/format";
 import { db } from "@/lib/db";
+import { connection } from "next/server";
 import { Alert, Badge, Card, CardBody, EmptyState, PageHeader, cx } from "@/components/ui/primitives";
 import { ActionForm, SubmitButton } from "@/components/ui/form";
 
@@ -22,7 +24,13 @@ const STATUS: Record<string, { label: string; tone: "warning" | "neutral" | "suc
 /** Customers and visitors who used "Call for a job" on this worker's profile. */
 export default async function LeadsPage() {
   const user = await requireRolePage("WORKER");
-  const [leads, profile] = await Promise.all([listLeads(user.id), db.userProfile.findUnique({ where: { userId: user.id }, select: { phoneVisibility: true } })]);
+  await connection(); // live data: render per request
+  const [leads, profile, me] = await Promise.all([
+    listLeads(user.id),
+    db.userProfile.findUnique({ where: { userId: user.id }, select: { phoneVisibility: true } }),
+    db.workerProfile.findUnique({ where: { userId: user.id }, select: { latitude: true, longitude: true, shareLocation: true } }),
+  ]);
+  const myPoint = me?.shareLocation && me.latitude != null && me.longitude != null ? { lat: me.latitude, lng: me.longitude } : null;
   const fresh = leads.filter((l) => l.status === "NEW").length;
 
   return (
@@ -62,6 +70,20 @@ export default async function LeadsPage() {
                   </a>
                 </div>
                 <p className="whitespace-pre-line rounded-xl bg-canvas p-3 text-sm text-ink">{l.description}</p>
+                {l.customerLat != null && l.customerLng != null && (
+                  <div className="flex flex-wrap items-center gap-2 text-sm">
+                    <span className="inline-flex items-center gap-1.5 font-medium text-teal-700">
+                      <MapPin className="h-4 w-4" aria-hidden="true" /> Customer shared their location
+                      {myPoint && ` · ${formatDistance(distanceKm(myPoint, { lat: l.customerLat, lng: l.customerLng }))} from you`}
+                    </span>
+                    <a href={googleDirectionsUrl({ lat: l.customerLat, lng: l.customerLng })} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-lg bg-brand px-3 py-1.5 text-xs font-semibold text-on-brand">
+                      <Navigation className="h-3.5 w-3.5" aria-hidden="true" /> Directions
+                    </a>
+                    <a href={googleMapsUrl({ lat: l.customerLat, lng: l.customerLng })} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold text-brand hover:underline">
+                      View on Google Maps
+                    </a>
+                  </div>
+                )}
                 <div className="flex flex-wrap items-center gap-2">
                   {(["CONTACTED", "HIRED", "DECLINED"] as const)
                     .filter((s) => s !== l.status)

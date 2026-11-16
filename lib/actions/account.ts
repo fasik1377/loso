@@ -20,11 +20,9 @@ export async function submitPaymentAction(_: ActionResult | null, form: FormData
     await rateLimit(`payment:${user.id}`, 5, 60 * 60);
     const parsed = manualPaymentSchema.safeParse(Object.fromEntries(form));
     if (!parsed.success) return invalid(parsed.error);
-    const proof = formFile(form, "proof");
-    const proofFileId = proof ? await saveUpload(proof, "PAYMENT_PROOF", user.id) : null;
-    await submitManualPayment(user.id, { ...parsed.data, proofFileId });
+    await submitManualPayment(user.id, parsed.data);
     revalidatePath("/account-status");
-    return { ok: true, message: "Payment details submitted. Our team will verify them." };
+    return { ok: true, message: "Thank you! An administrator will confirm your payment, then you can continue to the next step." };
   });
 }
 

@@ -38,20 +38,18 @@ export async function getAccountSnapshot(userId: string) {
  * Worker submits a manual payment reference. Idempotent per (provider, reference): the same
  * reference can never be claimed twice, by this or any other user.
  */
-export async function submitManualPayment(
-  userId: string,
-  input: { method: string; reference: string; proofFileId: string | null },
-): Promise<void> {
+/**
+ * The worker tells Looso they have paid and how (bank, Telebirr or cash). No reference or proof is
+ * needed: an administrator confirms the payment against the real account statement, and only then
+ * can the worker continue to the next step. A unique Looso reference is generated for the record.
+ */
+export async function submitManualPayment(userId: string, input: { method: string }): Promise<{ reference: string }> {
   const payment = await db.registrationPayment.findUnique({ where: { userId } });
   if (!payment) throw notFound("No registration fee is due for this account.");
   if (payment.status === "VERIFIED" || payment.status === "WAIVED") throw conflict("Your registration payment is already confirmed.");
   if (payment.status === "UNDER_REVIEW") throw conflict("Your payment is already under review.");
 
-  const reference = input.reference.toUpperCase();
-  const duplicate = await db.paymentTransaction.findUnique({
-    where: { provider_providerReference: { provider: manualProvider.id, providerReference: reference } },
-  });
-  if (duplicate) throw conflict("This transaction reference has already been submitted.");
+  const reference = `LOOSO-${randomUUID().replace(/-/g, "").slice(0, 10).toUpperCase()}`;
 
   await db.$transaction(async (tx) => {
     await tx.paymentTransaction.create({
@@ -66,7 +64,6 @@ export async function submitManualPayment(
         amountMinor: payment.amountMinor,
         currency: payment.currency,
         status: "SUBMITTED",
-        proofFileId: input.proofFileId,
       },
     });
     // Conditional update guards against a concurrent double submit.
@@ -77,6 +74,7 @@ export async function submitManualPayment(
     if (updated.count !== 1) throw conflict("Your payment is already being processed.");
     await audit({ actorId: userId, action: "payment.submit", entityType: "RegistrationPayment", entityId: payment.id, metadata: { method: input.method } }, tx);
   });
+  return { reference };
 }
 
 /** Staff confirm or reject the most recent submitted transaction for a registration payment. */

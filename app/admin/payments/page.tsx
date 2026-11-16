@@ -68,9 +68,9 @@ export default async function AdminPaymentsPage({ searchParams }: PageProps<"/ad
         Each payment keeps the amount captured when the account was created.
       </Alert>
 
-      <SectionTitle title={`Waiting for review (${queue.length})`} description="Verify only after you have matched the reference and amount on the statement." />
+      <SectionTitle title={`Waiting for review (${queue.length})`} description="Workers tap “I have paid” and choose the method. Confirm only after you find the payment (name, phone, method and amount) on the statement; the worker then continues to the next step." />
       {queue.length === 0 ? (
-        <EmptyState icon={<Wallet className="h-8 w-8" />} title="No payments waiting" description="Submitted payment references will appear here." />
+        <EmptyState icon={<Wallet className="h-8 w-8" />} title="No payments waiting" description="Workers who say they have paid appear here." />
       ) : (
         <div className="space-y-4">
           {queue.map((p) => {
@@ -88,7 +88,7 @@ export default async function AdminPaymentsPage({ searchParams }: PageProps<"/ad
                       {t ? (
                         <dl className="grid gap-3 sm:grid-cols-2">
                           <div><dt className="text-xs text-muted">Method</dt><dd>{humanize(t.method ?? t.provider)}</dd></div>
-                          <div><dt className="text-xs text-muted">Reference</dt><dd className="font-mono">{t.providerReference ?? "—"}</dd></div>
+                          <div><dt className="text-xs text-muted">Looso ref</dt><dd className="font-mono">{t.providerReference ?? "—"}</dd></div>
                           <div>
                             <dt className="text-xs text-muted">Amount submitted</dt>
                             <dd className={t.amountMinor !== p.amountMinor ? "font-semibold text-danger" : ""}>{formatMoney(t.amountMinor, t.currency)}</dd>
@@ -144,7 +144,7 @@ export default async function AdminPaymentsPage({ searchParams }: PageProps<"/ad
               <th>Payer</th>
               <th>Purpose</th>
               <th>Method</th>
-              <th>Reference</th>
+              <th>Looso ref</th>
               <th>Amount</th>
               <th>Status</th>
               <th>Proof</th>

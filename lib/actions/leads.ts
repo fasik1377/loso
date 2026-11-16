@@ -8,6 +8,7 @@ import { assertRole } from "@/lib/auth/guards";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { normalizePhone, formatPhone } from "@/lib/phone";
 import { PREFERRED_TIMES, createJobLead, updateLeadStatus } from "@/lib/services/leads";
+import { parsePoint } from "@/lib/domain/geo";
 import { safeAction } from "./safe";
 
 export interface CallRequestResult {
@@ -29,6 +30,8 @@ const callSchema = z.object({
   preferredTime: z.enum(PREFERRED_TIMES).optional().or(z.literal("").transform(() => undefined)),
   name: z.string().trim().max(80).optional(),
   phone: z.string().trim().max(20).optional(),
+  lat: z.string().max(20).optional(),
+  lng: z.string().max(20).optional(),
 });
 
 /** "Call for a job": works without an account. Rate-limited per network and per phone number. */
@@ -40,7 +43,7 @@ export async function requestCallAction(form: FormData): Promise<CallRequestResu
     const callerPhone = viewer?.status === "ACTIVE" ? viewer.phone : normalizePhone(d.phone ?? "");
     if (callerPhone) await rateLimit(`calllead:phone:${callerPhone}`, 8, 24 * 60 * 60);
     if (!viewer && form.get("consent") !== "1") throw new AppError("Please agree to share your name and phone number with the worker.");
-    const r = await createJobLead(viewer, d);
+    const r = await createJobLead(viewer, { ...d, location: parsePoint(d.lat, d.lng) ?? undefined });
     return { ok: true, phone: r.phone, phoneDisplay: r.phone ? formatPhone(r.phone) : null, workerName: r.workerName, serviceRequestId: r.serviceRequestId, busy: r.busy, callerPhone: callerPhone ? formatPhone(callerPhone) : undefined };
   } catch (e) {
     if (e instanceof z.ZodError) return { ok: false, error: e.issues[0]?.message ?? "Please check the form." };

@@ -8,9 +8,12 @@ import { WorkerCard } from "./cards";
 import { AdCarouselSlot } from "./ad-carousel-slot";
 import { EmptyState, Pagination, buttonClass, cx } from "@/components/ui/primitives";
 import { inputClass } from "@/components/ui/form";
+import { NearMe } from "@/components/location/near-me";
+import { parsePoint } from "@/lib/domain/geo";
 
 const SORT_LABELS: Record<WorkerSort, string> = {
   best: "Best match",
+  near: "Nearest",
   rating: "Highest rated",
   reviews: "Most reviews",
   jobs: "Most jobs done",
@@ -35,7 +38,11 @@ export async function WorkerSearchView({ sp, basePath, fixedCategory }: { sp: SP
     maxPrice: int(sp, "maxPrice") ? int(sp, "maxPrice")! * 100 : undefined,
     sort: WORKER_SORTS.find((s) => s === str(sp, "sort")) ?? ("best" as WorkerSort),
     page: int(sp, "page"),
+    near: parsePoint(str(sp, "lat"), str(sp, "lng")) ?? undefined,
+    radiusKm: int(sp, "radius") ?? undefined,
   };
+  // "Nearest" needs the customer's location; without it fall back to best match.
+  if (filters.sort === "near" && !filters.near) filters.sort = "best";
   const [result, locations, categories] = await Promise.all([searchWorkers(filters), areaLocations(), serviceCategories()]);
 
   // The ranking already puts the best workers first; on page one of "Best match" the leading
@@ -120,6 +127,11 @@ export async function WorkerSearchView({ sp, basePath, fixedCategory }: { sp: SP
       <div className="min-w-0">
         <AdCarouselSlot slot="SERVICES" className="mb-6" />
 
+        {/* Workers near the customer (browser location, with permission). */}
+        <div className="mb-4">
+          <NearMe active={!!filters.near} radiusKm={filters.radiusKm ?? 10} />
+        </div>
+
         {/* One-tap filters */}
         <div className="mb-4 flex flex-wrap gap-2">
           {quick.map(({ label, icon: Icon, on, toggle }) => (
@@ -140,7 +152,7 @@ export async function WorkerSearchView({ sp, basePath, fixedCategory }: { sp: SP
             <strong className="text-ink">{result.total}</strong> {result.total === 1 ? "worker" : "workers"} found
           </p>
           <nav aria-label="Sort workers" className="flex gap-1 overflow-x-auto rounded-xl bg-canvas p-1 ring-1 ring-line">
-            {WORKER_SORTS.map((s) => (
+            {WORKER_SORTS.filter((s) => s !== "near" || filters.near).map((s) => (
               <Link
                 key={s}
                 href={href({ sort: s === "best" ? undefined : s })}
@@ -177,7 +189,7 @@ export async function WorkerSearchView({ sp, basePath, fixedCategory }: { sp: SP
                 <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
                   {picks.map((w, i) => (
                     <div key={w.id} style={{ animationDelay: `${i * 90}ms` }} className="animate-fade-up pt-2">
-                      <WorkerCard worker={w} pick={i + 1} />
+                      <WorkerCard worker={w} pick={i + 1} distanceKm={w.distanceKm} />
                     </div>
                   ))}
                 </div>
@@ -185,7 +197,7 @@ export async function WorkerSearchView({ sp, basePath, fixedCategory }: { sp: SP
             )}
             {rest.length > 0 && (
               <div className="grid gap-4 md:grid-cols-2">
-                {rest.map((w) => <WorkerCard key={w.id} worker={w} />)}
+                {rest.map((w) => <WorkerCard key={w.id} worker={w} distanceKm={w.distanceKm} />)}
               </div>
             )}
           </>

@@ -6,6 +6,7 @@ import type { Prisma } from "@/lib/generated/prisma";
 import type { ContactVisibility } from "@/lib/generated/prisma";
 import type { SessionUser } from "@/lib/auth/session";
 import type { profileSchema, workerProfileSchema, workerServiceSchema } from "@/lib/validation/schemas";
+import { boundingBox, distanceKm, type Point } from "@/lib/domain/geo";
 
 /**
  * Public worker listing: active accounts that offer services and have their National ID on file
@@ -25,7 +26,7 @@ export const workerUserSelect = {
   verifications: { where: { status: "APPROVED", companyId: null }, select: { id: true }, take: 1 },
 } satisfies Prisma.UserSelect;
 
-export const WORKER_SORTS = ["best", "rating", "reviews", "jobs", "price", "newest"] as const;
+export const WORKER_SORTS = ["best", "near", "rating", "reviews", "jobs", "price", "newest"] as const;
 export type WorkerSort = (typeof WORKER_SORTS)[number];
 
 export interface WorkerSearch {
@@ -39,6 +40,10 @@ export interface WorkerSearch {
   maxPrice?: number;
   sort?: WorkerSort;
   page?: number;
+  /** The customer's current location (from their browser, with permission). */
+  near?: Point;
+  /** Only workers within this distance (km); requires `near`. */
+  radiusKm?: number;
 }
 
 /**
@@ -52,7 +57,10 @@ const ORDER: Record<WorkerSort, Prisma.WorkerProfileOrderByWithRelationInput[]> 
   jobs: [{ completedCount: "desc" }, { rankScore: "desc" }],
   price: [{ priceMinMinor: "asc" }, { rankScore: "desc" }],
   newest: [{ createdAt: "desc" }],
+  near: [{ rankScore: "desc" }], // distance order is applied in code (see below)
 };
+
+const LOCATION_FRESH_MS = 30 * 86_400_000;
 
 export async function searchWorkers(s: WorkerSearch, pageSize = 12) {
   const and: Prisma.WorkerProfileWhereInput[] = [publicWorkerWhere()];
@@ -73,22 +81,44 @@ export async function searchWorkers(s: WorkerSearch, pageSize = 12) {
   if (s.verified) and.push({ user: { verifications: { some: { status: "APPROVED", companyId: null } } } });
   if (s.hasReviews) and.push({ ratingCount: { gt: 0 } });
   if (s.maxPrice) and.push({ OR: [{ priceMinMinor: null }, { priceMinMinor: { lte: s.maxPrice } }] });
-  const where: Prisma.WorkerProfileWhereInput = { AND: and };
   const page = Math.max(1, s.page ?? 1);
-  const [total, workers] = await Promise.all([
+  const include = {
+    user: { select: workerUserSelect },
+    services: { where: { active: true }, include: { category: true }, take: 3 },
+    areas: { include: { location: true }, take: 3 },
+  } satisfies Prisma.WorkerProfileInclude;
+  const distanceTo = (w: { latitude: number | null; longitude: number | null; shareLocation: boolean | null }) =>
+    s.near && w.shareLocation && w.latitude != null && w.longitude != null ? distanceKm(s.near, { lat: w.latitude, lng: w.longitude }) : null;
+
+  // Nearby search: workers sharing a fresh location within the radius, closest first.
+  if (s.near && (s.sort === "near" || s.radiusKm)) {
+    const radius = Math.min(100, Math.max(1, s.radiusKm ?? 10));
+    const box = boundingBox(s.near, radius);
+    and.push(
+      { shareLocation: true },
+      { latitude: { gte: box.minLat, lte: box.maxLat } },
+      { longitude: { gte: box.minLng, lte: box.maxLng } },
+      { locationUpdatedAt: { gte: new Date(Date.now() - LOCATION_FRESH_MS) } },
+    );
+    const candidates = await db.workerProfile.findMany({ where: { AND: and }, include, orderBy: ORDER[s.sort ?? "best"], take: 500 });
+    const inRange = candidates
+      .map((w) => ({ ...w, distanceKm: distanceTo(w) }))
+      .filter((w) => w.distanceKm != null && w.distanceKm <= radius);
+    if (s.sort === "near") inRange.sort((a, b) => a.distanceKm! - b.distanceKm! || (b.rankScore ?? 0) - (a.rankScore ?? 0));
+    return {
+      total: inRange.length,
+      workers: inRange.slice((page - 1) * pageSize, page * pageSize),
+      page,
+      pages: Math.max(1, Math.ceil(inRange.length / pageSize)),
+    };
+  }
+
+  const where: Prisma.WorkerProfileWhereInput = { AND: and };
+  const [total, found] = await Promise.all([
     db.workerProfile.count({ where }),
-    db.workerProfile.findMany({
-      where,
-      include: {
-        user: { select: workerUserSelect },
-        services: { where: { active: true }, include: { category: true }, take: 3 },
-        areas: { include: { location: true }, take: 3 },
-      },
-      orderBy: ORDER[s.sort ?? "best"],
-      skip: (page - 1) * pageSize,
-      take: pageSize,
-    }),
+    db.workerProfile.findMany({ where, include, orderBy: ORDER[s.sort ?? "best"], skip: (page - 1) * pageSize, take: pageSize }),
   ]);
+  const workers = found.map((w) => ({ ...w, distanceKm: distanceTo(w) }));
   return { total, workers, page, pages: Math.max(1, Math.ceil(total / pageSize)) };
 }
 

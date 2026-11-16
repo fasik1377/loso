@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, CheckCircle2, Clock, Copy, Loader2, MessageSquareText, Phone, PhoneCall, ShieldCheck, Sparkles, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, CheckCircle2, Clock, Copy, Loader2, MapPin, MessageSquareText, Phone, PhoneCall, ShieldCheck, Sparkles, X } from "lucide-react";
+import { getPosition } from "@/components/location/geolocation";
 import { requestCallAction, type CallRequestResult } from "@/lib/actions/leads";
 import { cx } from "@/components/ui/primitives";
 import { inputClass } from "@/components/ui/form";
@@ -45,6 +46,23 @@ export function CallWorker({
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<CallRequestResult | null>(null);
   const [copied, setCopied] = useState(false);
+  const [location, setLocation] = useState<{ lat: number; lng: number } | null>(null);
+  const [locBusy, setLocBusy] = useState(false);
+  const [locError, setLocError] = useState<string | null>(null);
+
+  const toggleLocation = async () => {
+    if (location) return setLocation(null);
+    setLocBusy(true);
+    setLocError(null);
+    try {
+      const p = await getPosition();
+      setLocation({ lat: p.lat, lng: p.lng });
+    } catch (e) {
+      setLocError((e as Error).message);
+    } finally {
+      setLocBusy(false);
+    }
+  };
   const [pending, start] = useTransition();
 
   const open = () => {
@@ -67,6 +85,10 @@ export function CallWorker({
     fd.set("name", name);
     fd.set("phone", phone);
     if (consent) fd.set("consent", "1");
+    if (location) {
+      fd.set("lat", String(location.lat));
+      fd.set("lng", String(location.lng));
+    }
     start(async () => {
       const r = await requestCallAction(fd);
       if (!r.ok) {
@@ -162,6 +184,21 @@ export function CallWorker({
                     ))}
                   </div>
                 </fieldset>
+                <div className="rounded-xl border border-line p-3">
+                  <button type="button" role="switch" aria-checked={!!location} onClick={() => void toggleLocation()} className="flex w-full items-center gap-3 text-left text-sm">
+                    <span className={cx("relative inline-flex h-6 w-11 shrink-0 rounded-full transition-colors", location ? "bg-teal" : "bg-line")}>
+                      <span className={cx("absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform", location ? "translate-x-5" : "translate-x-0.5")} />
+                    </span>
+                    <span className="flex-1">
+                      <span className="flex items-center gap-1.5 font-medium">
+                        {locBusy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <MapPin className="h-4 w-4 text-teal" aria-hidden="true" />}
+                        {location ? "Your location is added" : `Share my location with ${first}`}
+                      </span>
+                      <span className="block text-xs text-muted">{location ? `${first} can get Google Maps directions to you.` : "Optional. Helps them find you — no address to type."}</span>
+                    </span>
+                  </button>
+                  {locError && <p role="alert" className="mt-2 text-xs text-danger">{locError}</p>}
+                </div>
                 <button
                   type="button"
                   disabled={!stepOneOk || pending}

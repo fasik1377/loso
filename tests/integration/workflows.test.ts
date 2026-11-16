@@ -117,13 +117,11 @@ describe.skipIf(!enabled)("workflows (database)", async () => {
     // Cannot activate before payment & verification.
     await expect(accounts.activateUser(admin, id)).rejects.toThrow(/payment/i);
 
-    const ref = `TEST-${run}-A`;
-    await accounts.submitManualPayment(id, { method: "bank_transfer", reference: ref, proofFileId: null });
-    // The same reference can never be submitted twice (by anyone).
-    const other = await register("WORKER");
-    await expect(accounts.submitManualPayment(other, { method: "bank_transfer", reference: ref.toLowerCase(), proofFileId: null })).rejects.toThrow(/already been submitted/);
+    // The worker only says how they paid; no reference or proof is needed (staff confirm the payment).
+    const { reference } = await accounts.submitManualPayment(id, { method: "telebirr_transfer" });
+    expect(reference).toMatch(/^LOOSO-[A-Z0-9]{10}$/);
     // Double submit while under review is rejected.
-    await expect(accounts.submitManualPayment(id, { method: "bank_transfer", reference: `${ref}-2`, proofFileId: null })).rejects.toThrow(/under review/);
+    await expect(accounts.submitManualPayment(id, { method: "bank_transfer" })).rejects.toThrow(/under review/);
 
     snap = await accounts.getAccountSnapshot(id);
     expect(snap.stage).toBe("PAYMENT_UNDER_REVIEW");
@@ -154,13 +152,13 @@ describe.skipIf(!enabled)("workflows (database)", async () => {
   it("rejections require a reason and staff cannot review their own records", async () => {
     const admin = await staff();
     const id = await register("WORKER");
-    await accounts.submitManualPayment(id, { method: "bank_transfer", reference: `TEST-${run}-R`, proofFileId: null });
+    await accounts.submitManualPayment(id, { method: "bank_transfer" });
     const p = await db.registrationPayment.findUniqueOrThrow({ where: { userId: id } });
     await expect(accounts.reviewRegistrationPayment(admin, p.id, "reject")).rejects.toThrow(/reason/i);
-    await accounts.reviewRegistrationPayment(admin, p.id, "reject", "Reference not found on statement");
+    await accounts.reviewRegistrationPayment(admin, p.id, "reject", "Payment not found on the statement");
     expect((await accounts.getAccountSnapshot(id)).stage).toBe("PAYMENT_REJECTED");
-    // The user can resubmit corrected details.
-    await accounts.submitManualPayment(id, { method: "bank_transfer", reference: `TEST-${run}-R2`, proofFileId: null });
+    // The user can pay again and resubmit.
+    await accounts.submitManualPayment(id, { method: "cash_office" });
     expect((await accounts.getAccountSnapshot(id)).stage).toBe("PAYMENT_UNDER_REVIEW");
 
     await expect(accounts.setAccountStatus(admin, admin.id, "suspend", "x")).rejects.toThrow(/own account/);
@@ -259,6 +257,41 @@ describe.skipIf(!enabled)("workflows (database)", async () => {
     const { effectivePermissions } = await import("@/lib/domain/permissions");
     await expect(identity.nationalIdForStaff({ ...noVerify, permissions: effectivePermissions(noVerify.roles, { customized: true, list: ["admin.access", "support.chat"] }) }, a.id)).rejects.toThrow();
     expect(await db.auditLog.count({ where: { entityId: a.id, action: "user.national_id_viewed" } })).toBe(1);
+  });
+
+  it("location: workers share it, customers find the nearest, stopping removes it", async () => {
+    const location = await import("@/lib/services/location");
+    const workersSvc = await import("@/lib/services/workers");
+    const leadsSvc = await import("@/lib/services/leads");
+    const hawassa = { lat: 7.0621, lng: 38.4764 };
+    const near = await activeWorker();
+    const far = await activeWorker();
+    for (const w of [near.user, far.user]) await db.userProfile.update({ where: { userId: w.id }, data: { nationalIdSubmittedAt: new Date() } });
+
+    await expect(location.updateWorkerLocation(near.user, { lat: 51.5, lng: -0.12 })).rejects.toThrow(/outside Ethiopia/);
+    await location.updateWorkerLocation(near.user, { lat: hawassa.lat + 0.005, lng: hawassa.lng }); // ≈ 0.6 km
+    await location.updateWorkerLocation(far.user, { lat: hawassa.lat + 0.06, lng: hawassa.lng }); // ≈ 6.7 km
+
+    const found = await location.nearbyWorkers(hawassa, 10, 50);
+    const mine = found.filter((w) => w.userId === near.user.id || w.userId === far.user.id);
+    expect(mine.map((w) => w.userId)).toEqual([near.user.id, far.user.id]); // closest first
+    expect(mine[0]!.distanceKm).toBeLessThan(1);
+    expect((await location.nearbyWorkers(hawassa, 2, 50)).some((w) => w.userId === far.user.id)).toBe(false); // radius
+
+    const search = await workersSvc.searchWorkers({ near: hawassa, sort: "near", radiusKm: 10 }, 50);
+    const order = search.workers.filter((w) => w.userId === near.user.id || w.userId === far.user.id).map((w) => w.userId);
+    expect(order).toEqual([near.user.id, far.user.id]);
+    expect(search.workers.find((w) => w.userId === near.user.id)!.distanceKm).toBeLessThan(1);
+
+    // A caller can share their location with the worker for directions.
+    const lead = await leadsSvc.createJobLead(null, { workerId: near.user.id, categoryId: near.categoryId, description: "Need help moving furniture", name: "Map Caller", phone: phone(), location: hawassa });
+    const saved = await db.jobLead.findUniqueOrThrow({ where: { id: lead.leadId } });
+    expect([saved.customerLat, saved.customerLng]).toEqual([hawassa.lat, hawassa.lng]);
+
+    await location.stopSharingLocation(near.user);
+    const stopped = await db.workerProfile.findUniqueOrThrow({ where: { userId: near.user.id } });
+    expect([stopped.shareLocation, stopped.latitude, stopped.longitude]).toEqual([false, null, null]);
+    expect((await location.nearbyWorkers(hawassa, 10, 50)).some((w) => w.userId === near.user.id)).toBe(false);
   });
 
   it("one phone number = one account, whatever format it is typed in", async () => {

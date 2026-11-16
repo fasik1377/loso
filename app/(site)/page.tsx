@@ -37,6 +37,7 @@ import { Reveal } from "@/components/ui/reveal";
 import { CountUp } from "@/components/ui/count-up";
 import { AnimatedLogo } from "@/components/brand/animated-logo";
 import { JsonLd, organizationLd, websiteLd } from "@/lib/seo";
+import { NearbyWorkers } from "@/components/location/nearby-workers";
 import { AnimatedBackdrop } from "@/components/ui/animated-backdrop";
 
 async function HomePageContent() {
@@ -183,6 +184,13 @@ async function HomePageContent() {
       {/* Moving ribbon of services */}
       <div className="mx-auto mt-10 max-w-7xl px-4 sm:px-6">
         <CategoryMarquee label={h.servicesTitle} items={services.map((c) => ({ slug: c.slug, name: c.name, icon: c.icon }))} />
+      </div>
+
+      {/* Workers near the visitor (browser location, with permission) */}
+      <div className="mx-auto max-w-7xl px-4 pt-12 sm:px-6">
+        <Reveal>
+          <NearbyWorkers />
+        </Reveal>
       </div>
 
       {/* Sponsored jobs (admin-posted paid placements) */}

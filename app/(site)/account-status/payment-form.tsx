@@ -1,7 +1,8 @@
 "use client";
 
+import { CheckCircle2 } from "lucide-react";
 import { submitPaymentAction } from "@/lib/actions/account";
-import { ActionForm, Field, Input, Select, SubmitButton } from "@/components/ui/form";
+import { ActionForm, Field, Select, SubmitButton } from "@/components/ui/form";
 
 const METHODS = [
   { value: "bank_transfer", label: "Bank transfer / deposit" },
@@ -9,20 +10,23 @@ const METHODS = [
   { value: "cash_office", label: "Cash at Looso office" },
 ];
 
+/**
+ * After paying, the worker only tells us how they paid. An administrator confirms the payment
+ * against the real account statement; then the worker can continue to the next step.
+ */
 export function PaymentForm() {
   return (
-    <ActionForm action={submitPaymentAction} className="rounded-lg border border-line p-4">
-      <p className="font-medium text-ink">I have paid — submit my payment details</p>
+    <ActionForm action={submitPaymentAction} className="space-y-4 rounded-lg border border-line p-4">
+      <div>
+        <p className="font-medium text-ink">I have paid the registration fee</p>
+        <p className="mt-1 text-sm text-muted">Choose how you paid and tap the button. An administrator will confirm your payment, and then you can continue to the next step.</p>
+      </div>
       <Field label="Payment method" name="method" required>
         <Select name="method" options={METHODS} placeholder="Choose how you paid" required />
       </Field>
-      <Field label="Transaction / receipt reference" name="reference" required hint="Exactly as shown on your bank slip, SMS or receipt.">
-        <Input name="reference" required maxLength={64} autoComplete="off" />
-      </Field>
-      <Field label="Proof of payment (optional)" name="proof" hint="Photo or PDF of the receipt, max 5 MB. Visible only to you and payment reviewers.">
-        <Input name="proof" type="file" accept="image/jpeg,image/png,application/pdf" />
-      </Field>
-      <SubmitButton pendingText="Submitting…">Submit payment details</SubmitButton>
+      <SubmitButton pendingText="Sending…">
+        <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> I have paid
+      </SubmitButton>
     </ActionForm>
   );
 }

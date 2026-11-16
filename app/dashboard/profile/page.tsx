@@ -12,7 +12,10 @@ import { removeDocumentAction, removePortfolioAction, removeServiceAction } from
 import { DocumentForm, NationalIdForm } from "@/components/profile/identity-forms";
 import { NATIONAL_ID_LABELS, maskIdNumber } from "@/lib/domain/national-id";
 import { formatDate } from "@/lib/format";
-import { CheckCircle2, FileText, IdCard, Lock } from "lucide-react";
+import { CheckCircle2, FileText, IdCard, Lock, MapPin } from "lucide-react";
+import { WorkerLocationCard } from "@/components/location/worker-location";
+import { approximate, googleMapsEmbedUrl } from "@/lib/domain/geo";
+import { timeAgo } from "@/lib/format";
 import { Alert } from "@/components/ui/primitives";
 import { BasicProfileForm, PortfolioForm, ServiceForm, WorkProfileForm } from "./forms";
 
@@ -109,6 +112,20 @@ export default async function ProfilePage() {
 
       {isWorker && wp && (
         <>
+          <Card>
+            <CardBody>
+              <h2 className="mb-1 flex items-center gap-2 font-semibold text-ink">
+                <MapPin className="h-5 w-5 text-teal" aria-hidden="true" /> My location
+              </h2>
+              <p className="mb-4 text-sm text-muted">Customers searching “near me” see workers who share their location first.</p>
+              <WorkerLocationCard
+                sharing={!!wp.shareLocation && wp.latitude != null}
+                updatedAtLabel={wp.locationUpdatedAt ? timeAgo(wp.locationUpdatedAt) : null}
+                mapUrl={wp.shareLocation && wp.latitude != null && wp.longitude != null ? googleMapsEmbedUrl(approximate({ lat: wp.latitude, lng: wp.longitude })) : null}
+              />
+            </CardBody>
+          </Card>
+
           <Card>
             <CardBody>
               <h2 className="mb-4 font-semibold text-ink">Work profile</h2>

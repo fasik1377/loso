@@ -5,7 +5,7 @@ import type { Metadata } from "next";
 import { summarize } from "@/lib/seo";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Clock, Languages, MapPin, MessageSquare, Phone, Wrench } from "lucide-react";
+import { Clock, Languages, MapPin, MessageSquare, Navigation, Phone, Wrench } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { canSeeContact, getPublicWorker, publicWorkerWhere } from "@/lib/services/workers";
@@ -13,7 +13,7 @@ import { areaLocations } from "@/lib/services/taxonomy";
 import { fileUrl } from "@/lib/services/files";
 import { contactUserAction } from "@/lib/actions/member";
 import { formatRange } from "@/lib/money";
-import { humanize } from "@/lib/format";
+import { humanize, timeAgo } from "@/lib/format";
 import { formatPhone } from "@/lib/phone";
 import { AppError } from "@/lib/errors";
 import { Alert, Avatar, Badge, Button, ButtonLink, Card, CardBody, EmptyState } from "@/components/ui/primitives";
@@ -26,6 +26,8 @@ import { AdSlot } from "@/components/marketplace/ad-slot";
 import { ServiceRequestForm } from "./service-request-form";
 import { CallWorker } from "@/components/marketplace/call-worker";
 import { AuthGate, ShareButton } from "@/components/marketplace/auth-gate";
+import { DistanceFromYou } from "@/components/location/distance-from-you";
+import { approximate, googleDirectionsUrl, googleMapsEmbedUrl, isFreshLocation } from "@/lib/domain/geo";
 
 export async function generateMetadata({ params }: PageProps<"/workers/[id]">): Promise<Metadata> {
   const { id } = await params;
@@ -65,6 +67,9 @@ async function WorkerProfilePageContent({ params, searchParams }: PageProps<"/wo
   const isSelf = viewer?.id === worker.id;
   const badges = worker.isDemo ? [] : workerBadges({ ...wp, joinedAt: worker.createdAt });
   const criteria = criteriaAverages(worker.reviewsReceived);
+  // Public location: only the approximate area (~1 km), and only while the worker shares a fresh one.
+  const fresh = isFreshLocation(wp.locationUpdatedAt);
+  const area = wp.shareLocation && fresh && wp.latitude != null && wp.longitude != null ? approximate({ lat: wp.latitude, lng: wp.longitude }) : null;
   const recommendShare = wp.ratingCount > 0 ? Math.round(((wp.recommendCount ?? 0) / wp.ratingCount) * 100) : null;
 
   return (
@@ -263,6 +268,21 @@ async function WorkerProfilePageContent({ params, searchParams }: PageProps<"/wo
             )}
           </CardBody>
         </Card>
+        {area && (
+          <Card>
+            <CardBody className="space-y-3">
+              <h2 className="flex items-center gap-2 font-semibold text-ink">
+                <MapPin className="h-5 w-5 text-teal" aria-hidden="true" /> Location
+              </h2>
+              <iframe title={`Approximate area of ${worker.fullName} on Google Maps`} src={googleMapsEmbedUrl(area)} loading="lazy" referrerPolicy="no-referrer-when-downgrade" className="h-48 w-full rounded-xl border border-line" />
+              {!isSelf && <DistanceFromYou target={area} name={worker.fullName.split(" ")[0] ?? worker.fullName} />}
+              <a href={googleDirectionsUrl(area)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand hover:underline">
+                <Navigation className="h-4 w-4" aria-hidden="true" /> Directions in Google Maps
+              </a>
+              <p className="text-xs text-muted">Approximate area (about 1 km), shared by the worker{wp.locationUpdatedAt ? ` · updated ${timeAgo(wp.locationUpdatedAt)}` : ""}.</p>
+            </CardBody>
+          </Card>
+        )}
         {viewer?.status === "ACTIVE" && !isSelf && wp.services.length > 0 && wp.availability !== "UNAVAILABLE" && (
           <Card>
             <CardBody>

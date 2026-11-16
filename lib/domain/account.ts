@@ -78,17 +78,17 @@ export const STAGE_INFO: Record<AccountStage, { label: string; tone: "neutral" |
   PENDING_PAYMENT: {
     label: "Pending Payment",
     tone: "warning",
-    help: "Pay the registration fee and submit your payment reference so our team can confirm it.",
+    help: "Pay the registration fee, then tell us how you paid. An administrator confirms it and you continue to the next step.",
   },
   PAYMENT_UNDER_REVIEW: {
     label: "Payment Under Review",
     tone: "neutral",
-    help: "We received your payment details. A staff member will confirm the payment.",
+    help: "Thank you! An administrator is confirming your payment. You will be notified, then you can continue to the next step.",
   },
   PAYMENT_REJECTED: {
     label: "Payment Rejected",
     tone: "danger",
-    help: "We could not confirm your payment. Read the reason below and submit corrected details.",
+    help: "We could not confirm your payment. Read the reason below, then pay again or contact support.",
   },
   PENDING_DOCUMENTS: {
     label: "Documents Required",

@@ -20,6 +20,8 @@ export interface LeadInput {
   preferredTime?: string;
   name?: string;
   phone?: string;
+  /** Caller's current location, only if they chose to share it (for directions). */
+  location?: { lat: number; lng: number };
 }
 
 export const PREFERRED_TIMES = ["Today", "Tomorrow", "This week", "Flexible"] as const;
@@ -62,6 +64,8 @@ export async function createJobLead(viewer: SessionUser | null, input: LeadInput
         title: `${service.title || service.category.name} (call request)`,
         description: input.description,
         status: "REQUESTED",
+        customerLat: input.location?.lat ?? null,
+        customerLng: input.location?.lng ?? null,
       },
       select: { id: true },
     });
@@ -75,6 +79,8 @@ export async function createJobLead(viewer: SessionUser | null, input: LeadInput
     categoryId: service?.categoryId ?? null,
     description: input.description,
     preferredTime: input.preferredTime ?? null,
+    customerLat: input.location?.lat ?? null,
+    customerLng: input.location?.lng ?? null,
     serviceRequestId,
   };
   const lead = recent ? await db.jobLead.update({ where: { id: recent.id }, data }) : await db.jobLead.create({ data: { workerId: worker.userId, ...data } });
@@ -147,6 +153,8 @@ export async function claimLeadsForPhone(userId: string, phone: string): Promise
           categoryId: l.categoryId,
           title: "Job arranged by phone",
           description: l.description,
+          customerLat: l.customerLat,
+          customerLng: l.customerLng,
           status: l.status === "HIRED" ? "ACCEPTED" : "REQUESTED",
           ...(l.status === "HIRED" ? { acceptedAt: new Date() } : {}),
         },

@@ -317,6 +317,8 @@ model JobLead {
   categoryId       String?
   description      String
   preferredTime    String?
+  customerLat      Float?
+  customerLng      Float?
   status           LeadStatus @default(NEW)
   serviceRequestId String?
   createdAt        DateTime   @default(now())
@@ -395,6 +397,12 @@ model WorkerProfile {
   completedCount      Int           @default(0)
   /// Ranking score (0..100) used to surface the best workers; see lib/domain/ranking.ts.
   rankScore           Float?        @default(0)
+  /// Live location, only while the worker shares it (from the browser, with permission).
+  shareLocation       Boolean?      @default(false)
+  latitude            Float?
+  longitude           Float?
+  locationAccuracyM   Float?
+  locationUpdatedAt   DateTime?
   recommendCount      Int?          @default(0)
   createdAt           DateTime      @default(now())
   updatedAt           DateTime      @updatedAt
@@ -407,6 +415,7 @@ model WorkerProfile {
 
   @@index([offersServices, availability])
   @@index([rankScore])
+  @@index([shareLocation, latitude, longitude])
 }
 
 model WorkerSkill {
@@ -745,6 +754,9 @@ model ServiceRequest {
   locationId       String?
   addressDetail    String?
   budgetMinor      Int?
+  /// Customer's location for this job (optional, shared by the customer for directions).
+  customerLat      Float?
+  customerLng      Float?
   currency         String               @default("ETB")
   status           ServiceRequestStatus @default(REQUESTED)
   acceptedAt       DateTime?

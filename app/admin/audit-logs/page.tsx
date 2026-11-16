@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ScrollText } from "lucide-react";
 import { requirePermissionPage } from "@/lib/auth/guards";
+import { connection } from "next/server";
 import { db } from "@/lib/db";
 import type { Prisma } from "@/lib/generated/prisma";
 import { buildQuery, int, str } from "@/lib/search-params";
@@ -15,6 +16,7 @@ const PAGE_SIZE = 25;
 
 export default async function AdminAuditLogsPage({ searchParams }: PageProps<"/admin/audit-logs">) {
   await requirePermissionPage("audit.view");
+  await connection(); // live data: render per request
   const sp = await searchParams;
   const q = str(sp, "q", 60);
   const entityType = str(sp, "entityType", 60);

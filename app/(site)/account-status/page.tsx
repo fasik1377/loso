@@ -75,7 +75,7 @@ async function AccountStatusPageContent() {
                   {payment.status === "REJECTED" && payment.reviewNote && <Alert tone="danger" title="Why the payment was not confirmed">{payment.reviewNote}</Alert>}
                   {latestTxn && (
                     <p className="text-muted">
-                      Last submission: {humanize(latestTxn.method ?? "manual")} · ref <span className="font-mono">{latestTxn.providerReference}</span> · {formatDateTime(latestTxn.createdAt)} · <StatusBadge status={latestTxn.status} />
+                      You told us you paid by {humanize(latestTxn.method ?? "manual")} on {formatDateTime(latestTxn.createdAt)} · <StatusBadge status={latestTxn.status} /> · Looso ref <span className="font-mono">{latestTxn.providerReference}</span>
                     </p>
                   )}
                   {(payment.status === "AWAITING_PAYMENT" || payment.status === "REJECTED") && (

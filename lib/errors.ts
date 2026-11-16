@@ -26,6 +26,9 @@ export function toActionError(err: unknown): { ok: false; error: string } {
   if (typeof err === "object" && err && "code" in err && (err as { code: string }).code === "P2002") {
     return { ok: false, error: "This record already exists." };
   }
-  console.error("[action error]", err instanceof Error ? err.message : err);
-  return { ok: false, error: "Something went wrong. Please try again." };
+  // Unexpected failure: log it with a short reference the user can quote, so it can be found in
+  // the server logs (e.g. Vercel → Logs, search "[action error]"). No user data is logged.
+  const ref = Math.random().toString(36).slice(2, 8).toUpperCase();
+  console.error(`[action error] ref=${ref}`, err instanceof Error ? `${err.name}: ${err.message}\n${err.stack ?? ""}` : err);
+  return { ok: false, error: `Something went wrong. Please try again. (Ref: ${ref})` };
 }

@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { MessageSquare, Phone } from "lucide-react";
+import { MapPin, MessageSquare, Navigation, Phone } from "lucide-react";
+import { googleDirectionsUrl, googleMapsEmbedUrl } from "@/lib/domain/geo";
 import { requireActivePage } from "@/lib/auth/guards";
 import { db } from "@/lib/db";
 import { AppError } from "@/lib/errors";
@@ -64,6 +65,20 @@ export default async function ServiceRequestDetailPage({ params, searchParams }:
                 <div><dt className="text-xs text-muted">Address details</dt><dd>{req.addressDetail ?? "—"}</dd></div>
                 <div><dt className="text-xs text-muted">Budget</dt><dd>{req.budgetMinor != null ? formatMoney(req.budgetMinor, req.currency) : "Not specified"}</dd></div>
               </dl>
+              {/* Job location shared by the customer: map + directions (only the two parties see this page). */}
+              {req.customerLat != null && req.customerLng != null && (
+                <div className="space-y-2 rounded-xl border border-teal/30 bg-teal-50/50 p-3">
+                  <p className="flex items-center gap-1.5 font-medium text-teal-700">
+                    <MapPin className="h-4 w-4" aria-hidden="true" /> {role === "worker" ? "The customer shared their location" : "You shared your location for this job"}
+                  </p>
+                  <iframe title="Job location on Google Maps" src={googleMapsEmbedUrl({ lat: req.customerLat, lng: req.customerLng }, 16)} loading="lazy" referrerPolicy="no-referrer-when-downgrade" className="h-48 w-full rounded-lg border border-line" />
+                  {role === "worker" && (
+                    <a href={googleDirectionsUrl({ lat: req.customerLat, lng: req.customerLng })} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3 py-2 text-sm font-semibold text-on-brand">
+                      <Navigation className="h-4 w-4" aria-hidden="true" /> Get directions in Google Maps
+                    </a>
+                  )}
+                </div>
+              )}
               {req.attachments.length > 0 && (
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                   {req.attachments.map((a) => (

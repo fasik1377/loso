@@ -144,6 +144,16 @@ with photos (private to the conversation), read receipts ("seen"), a typing indi
 and emoji. Participant checks apply to every read and write. New messages arrive by **polling every
 3 seconds**; there is no realtime provider. Moderators can see and hide only messages that were reported.
 
+**Location ("near me")** — uses the browser's Geolocation API, always with the user's permission
+(no address typing). Workers can share their live location; it refreshes while they use Looso (at
+most every 5 minutes, or after moving ~150 m) and can be stopped any time, which erases it. Customers
+tap "Show workers near me" once; later visits apply it automatically when location is already
+allowed. Search can sort by distance and filter by radius; the homepage shows "Workers near you".
+The public only sees a worker's approximate area (~1 km) and the distance; a customer's exact
+location is shared only with the worker they contact, for Google Maps directions. Maps and
+directions use Google Maps links/embeds (no API key needed). Websites can't track location while
+closed; that would need a native app.
+
 **Support chat** — every signed-in member (including accounts still waiting for approval) can chat
 with the Looso team at `/support/chat`. Staff with the `support.chat` permission (admins and
 moderators) answer from **Admin → Support chat**, mark chats resolved, and see a "Support chats

@@ -79,10 +79,7 @@ export const resetPasswordSchema = z
   .refine((d) => d.password === d.confirmPassword, { path: ["confirmPassword"], message: "Passwords do not match" });
 
 export const manualPaymentSchema = z.object({
-  method: z.enum(["bank_transfer", "telebirr_transfer", "cash_office"]),
-  reference: trimmed(64)
-    .min(4, "Enter the transaction reference from your receipt")
-    .regex(/^[A-Za-z0-9\-_/]+$/, "Use only letters, numbers, - _ /"),
+  method: z.enum(["bank_transfer", "telebirr_transfer", "cash_office"], { message: "Choose how you paid" }),
 });
 
 export const profileSchema = z.object({

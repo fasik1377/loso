@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { Briefcase, Building2, Clock, MapPin, PhoneCall, Sparkles } from "lucide-react";
+import { Briefcase, Building2, Clock, MapPin, Navigation, PhoneCall, Sparkles } from "lucide-react";
+import { formatDistance } from "@/lib/domain/geo";
 import { Avatar, Badge, Card, cx } from "@/components/ui/primitives";
 import { workerBadges } from "@/lib/domain/ranking";
 import { WorkerBadges } from "./worker-badges";
@@ -84,7 +85,7 @@ export interface WorkerCardData {
  * Worker card. `pick` (1–3) marks a top pick from the ranking: it gets a ribbon and a gold frame
  * so the best workers stand out and are easy to choose.
  */
-export function WorkerCard({ worker, pick }: { worker: WorkerCardData; pick?: number }) {
+export function WorkerCard({ worker, pick, distanceKm }: { worker: WorkerCardData; pick?: number; distanceKm?: number | null }) {
   const avg = worker.ratingAverage;
   const price = formatRange(worker.priceMinMinor, worker.priceMaxMinor, worker.currency);
   const badges = workerBadges({ ratingAverage: worker.ratingAverage, ratingCount: worker.ratingCount, completedCount: worker.completedCount, recommendCount: worker.recommendCount ?? 0, joinedAt: worker.user.createdAt });
@@ -111,6 +112,11 @@ export function WorkerCard({ worker, pick }: { worker: WorkerCardData; pick?: nu
         </div>
       </div>
       <div className="mt-4 flex flex-wrap gap-1.5">
+        {distanceKm != null && (
+          <span className="inline-flex items-center gap-1 rounded-full bg-teal px-2.5 py-0.5 text-xs font-semibold text-white">
+            <Navigation className="h-3 w-3" aria-hidden="true" /> {formatDistance(distanceKm)} away
+          </span>
+        )}
         {worker.user.isDemo ? <Badge tone="warning">Demo profile</Badge> : worker.user.verifications.length > 0 ? <VerifiedBadge /> : null}
         {worker.services.map((s) => (
           <Badge key={s.id} tone="brand">{s.category.name}</Badge>

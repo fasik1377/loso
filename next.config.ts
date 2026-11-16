@@ -9,7 +9,8 @@ const securityHeaders = [
     key: "Content-Security-Policy",
     value: `frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'${isProd ? "; upgrade-insecure-requests" : ""}`,
   },
-  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
+  // Location: only Looso's own pages may ask, and only after the user allows it.
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(self), payment=()" },
   // Isolate our windows from cross-origin openers, and stop other sites embedding our resources.
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
   { key: "Cross-Origin-Resource-Policy", value: "same-origin" },
