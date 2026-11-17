@@ -52,7 +52,7 @@ function ConfirmPasswordField() {
         <KeyRound className="h-4 w-4 text-muted" aria-hidden="true" /> Confirm with your password <span className="text-danger">*</span>
       </span>
       <input name="confirmPassword" type="password" autoComplete="current-password" required className={inputClass} />
-      <span className="mt-1 block text-xs text-muted">Required for every change to admin accounts.</span>
+      <span className="mt-1 block text-xs text-muted">Required for sensitive account changes.</span>
     </label>
   );
 }
@@ -67,7 +67,7 @@ function ResultPanel({ state }: { state: StaffActionResult | null }) {
       <Alert tone="success">{state.message}</Alert>
       {c && (
         <div className="rounded-2xl border-2 border-dashed border-gold bg-gold-50 p-4">
-          <p className="text-sm font-semibold text-ink">Sign-in details for {c.name || "this admin"} — shown only once</p>
+          <p className="text-sm font-semibold text-ink">Sign-in details for {c.name || "this account"} — shown only once</p>
           <dl className="mt-2 grid gap-1 text-sm sm:grid-cols-[auto_1fr] sm:gap-x-4">
             {c.phone && (
               <>

@@ -233,6 +233,65 @@ describe.skipIf(!enabled)("workflows (database)", async () => {
     expect(await db.auditLog.count({ where: { actorId: superId, action: { in: ["staff.create", "staff.access_update", "staff.remove"] } } })).toBe(3);
   });
 
+  it("admins confirm cash or transfer payments (even without “I have paid”) and manage members: password, sign-out, details, delete", async () => {
+    const ua = await import("@/lib/services/user-admin");
+    const { verifyPassword } = await import("@/lib/auth/password");
+    const admin = await staff("ADMIN");
+
+    // Cash handed over in person: the worker never pressed "I have paid".
+    const w1 = await register("WORKER");
+    const r1 = await ua.recordPaymentReceived(admin, w1, { method: "cash_office", note: "Received at the office" });
+    expect(r1.receiptNumber).toMatch(/^LOOSO-R-/);
+    let snap = await accounts.getAccountSnapshot(w1);
+    expect(snap.payment?.status).toBe("VERIFIED");
+    expect(snap.payment?.transactions).toHaveLength(1);
+    expect(snap.payment?.transactions[0]).toMatchObject({ status: "SUCCEEDED", method: "cash_office", verifiedById: admin.id });
+    expect(snap.stage).toBe("PENDING_DOCUMENTS");
+    await expect(ua.recordPaymentReceived(admin, w1, { method: "cash_office" })).rejects.toThrow(/already confirmed/);
+    expect(await db.notification.count({ where: { userId: w1, type: "PAYMENT" } })).toBe(1);
+    expect(await db.auditLog.count({ where: { actorId: admin.id, action: "payment.record_received" } })).toBe(1);
+
+    // Transfer the worker already reported, documents already approved: confirm + approve in one step.
+    const w2 = await register("WORKER");
+    await accounts.submitManualPayment(w2, { method: "telebirr_transfer" });
+    await db.verificationSubmission.create({ data: { userId: w2, status: "APPROVED" } });
+    const r2 = await ua.recordPaymentReceived(admin, w2, { method: "bank_transfer", activate: true });
+    expect(r2.activated).toBe(true);
+    snap = await accounts.getAccountSnapshot(w2);
+    expect(snap.user.status).toBe("ACTIVE");
+    expect(snap.payment?.transactions).toHaveLength(1); // the reported one was confirmed, not duplicated
+    expect(snap.payment?.transactions[0]).toMatchObject({ status: "SUCCEEDED", method: "bank_transfer" });
+    await expect(ua.recordPaymentReceived(admin, admin.id, { method: "cash_office" })).rejects.toThrow(/own payment/);
+
+    // Password reset by an admin: temporary password, must change it, signed out everywhere.
+    await db.session.create({ data: { tokenHash: `ua-${run}-${w2}`, userId: w2, expiresAt: new Date(Date.now() + 3_600_000) } });
+    const temp = await ua.adminResetPassword(admin, w2);
+    const after = await db.user.findUniqueOrThrow({ where: { id: w2 } });
+    expect(await verifyPassword(temp, after.passwordHash)).toBe(true);
+    expect(after.mustChangePassword).toBe(true);
+    expect(await db.session.count({ where: { userId: w2 } })).toBe(0);
+
+    // Edit details: phone stays unique; only the changed field names are audited.
+    const otherPhone = (await db.user.findUniqueOrThrow({ where: { id: w1 } })).phone;
+    await expect(ua.adminUpdateDetails(admin, w2, { fullName: "Renamed Worker", phone: otherPhone })).rejects.toThrow(/already uses this phone/);
+    await ua.adminUpdateDetails(admin, w2, { fullName: "Renamed Worker", phone: after.phone });
+    expect((await db.user.findUniqueOrThrow({ where: { id: w2 } })).fullName).toBe("Renamed Worker");
+    const log = await db.auditLog.findFirstOrThrow({ where: { actorId: admin.id, action: "user.details_update" } });
+    expect(log.metadata).toEqual({ changed: ["name"] });
+
+    // Ordinary admins can't touch other admins or the super admin; nobody acts on themselves.
+    const otherAdmin = await staff("ADMIN");
+    await expect(ua.adminResetPassword(admin, otherAdmin.id)).rejects.toThrow(/super admin/);
+    await expect(ua.adminSignOutEverywhere(admin, admin.id)).rejects.toThrow(/own account/);
+
+    // Permanent delete: needs a reason, removes the account and its data, keeps an audit record.
+    await expect(ua.deleteUserPermanently(admin, w1, "")).rejects.toThrow(/reason/);
+    await ua.deleteUserPermanently(admin, w1, "Duplicate test account");
+    expect(await db.user.findUnique({ where: { id: w1 } })).toBeNull();
+    expect(await db.registrationPayment.count({ where: { userId: w1 } })).toBe(0);
+    expect(await db.auditLog.count({ where: { action: "user.delete", entityId: w1, actorId: admin.id } })).toBe(1);
+  });
+
   it("National ID is encrypted, unique per person, readable only by verifying staff, and required to build a profile", async () => {
     const identity = await import("@/lib/services/identity");
     const png = () => new File([Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0])], "id.png", { type: "image/png" });

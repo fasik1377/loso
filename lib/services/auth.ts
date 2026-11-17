@@ -1,4 +1,5 @@
 import "server-only";
+import { notifyStaff } from "@/lib/notifications";
 import { db } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import { DUMMY_HASH, hashPassword, verifyPassword } from "@/lib/auth/password";
@@ -103,6 +104,13 @@ export async function registerUser(data: RegisterData): Promise<{ userId: string
 
   // Link earlier phone call requests (made without an account) to the new customer.
   if (data.accountType === "CUSTOMER") await claimLeadsForPhone(user.id, data.phone).catch(() => undefined);
+  else
+    await notifyStaff("users.view", {
+      type: "ACCOUNT",
+      title: data.accountType === "WORKER" ? "New worker registered" : "New employer registered",
+      body: `${data.fullName} is waiting for approval.`,
+      link: `/admin/users/${user.id}`,
+    });
   return { userId: user.id };
 }
 

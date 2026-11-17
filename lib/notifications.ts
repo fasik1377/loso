@@ -1,6 +1,7 @@
 import "server-only";
 import { db, type Tx } from "@/lib/db";
 import type { NotificationType } from "@/lib/generated/prisma";
+import { effectivePermissions, type Permission } from "@/lib/domain/permissions";
 
 /**
  * Delivery channels. In-app is always stored. External channels are pluggable: implement
@@ -39,4 +40,26 @@ export async function notify(
 
 export async function notifyMany(userIds: string[], n: Omit<Parameters<typeof notify>[0], "userId">, tx: Tx = db) {
   for (const userId of userIds) await notify({ ...n, userId }, tx);
+}
+
+/**
+ * Tells every active staff member who holds `permission` that something needs them (new
+ * registration, payment to confirm, documents to review). Never throws: a failed staff alert must
+ * not break the member's own action.
+ */
+export async function notifyStaff(permission: Permission, n: Omit<Parameters<typeof notify>[0], "userId">): Promise<void> {
+  // Automated tests run against a shared database: never alert the real staff from a test run.
+  if (process.env.VITEST) return;
+  try {
+    const staff = await db.user.findMany({
+      where: { status: "ACTIVE", roles: { some: { role: { in: ["SUPER_ADMIN", "ADMIN", "MODERATOR"] } } } },
+      select: { id: true, permissionsCustomized: true, staffPermissions: true, roles: { select: { role: true } } },
+    });
+    const ids = staff
+      .filter((s) => effectivePermissions(s.roles.map((r) => r.role), { customized: s.permissionsCustomized ?? false, list: s.staffPermissions ?? [] }).includes(permission))
+      .map((s) => s.id);
+    await notifyMany(ids, n);
+  } catch (e) {
+    console.error("[notifyStaff] failed", e instanceof Error ? e.message : e);
+  }
 }

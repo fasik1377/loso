@@ -1,3 +1,4 @@
+import { PAYMENT_METHODS } from "@/lib/domain/payment-methods";
 import { z } from "zod";
 import { normalizePhone } from "@/lib/phone";
 
@@ -79,7 +80,7 @@ export const resetPasswordSchema = z
   .refine((d) => d.password === d.confirmPassword, { path: ["confirmPassword"], message: "Passwords do not match" });
 
 export const manualPaymentSchema = z.object({
-  method: z.enum(["bank_transfer", "telebirr_transfer", "cash_office"], { message: "Choose how you paid" }),
+  method: z.enum(PAYMENT_METHODS, { message: "Choose how you paid" }),
 });
 
 export const profileSchema = z.object({

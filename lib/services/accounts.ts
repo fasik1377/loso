@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { db } from "@/lib/db";
 import { AppError, conflict, forbidden, notFound } from "@/lib/errors";
 import { audit } from "@/lib/audit";
-import { notify } from "@/lib/notifications";
+import { notify, notifyStaff } from "@/lib/notifications";
 import { canActivate, deriveAccountStage, type AccountSnapshot } from "@/lib/domain/account";
 import { canAssignRole } from "@/lib/domain/permissions";
 import type { DocumentKind, Role } from "@/lib/generated/prisma";
@@ -74,6 +74,7 @@ export async function submitManualPayment(userId: string, input: { method: strin
     if (updated.count !== 1) throw conflict("Your payment is already being processed.");
     await audit({ actorId: userId, action: "payment.submit", entityType: "RegistrationPayment", entityId: payment.id, metadata: { method: input.method } }, tx);
   });
+  await notifyStaff("payments.review", { type: "PAYMENT", title: "A worker says they have paid", body: "Confirm the registration payment so they can continue.", link: `/admin/users/${userId}` });
   return { reference };
 }
 
@@ -144,6 +145,7 @@ export async function submitVerification(
     });
     await audit({ actorId: userId, action: "verification.submit", entityType: "VerificationSubmission", entityId: sub.id }, tx);
   });
+  await notifyStaff("verifications.review", { type: "ACCOUNT", title: "Documents waiting for review", body: "A member submitted identity documents.", link: `/admin/verifications?u=${userId}` });
 }
 
 export async function reviewVerification(

@@ -8,7 +8,7 @@ import type { AccountStatus, Role } from "@/lib/generated/prisma";
 import { STAGE_INFO, deriveAccountStage } from "@/lib/domain/account";
 import { buildQuery, int, str } from "@/lib/search-params";
 import { formatDate, humanize } from "@/lib/format";
-import { Badge, EmptyState, PageHeader, Pagination, Table, buttonClass } from "@/components/ui/primitives";
+import { Alert, Badge, EmptyState, PageHeader, Pagination, Table, buttonClass } from "@/components/ui/primitives";
 import { StatusBadge } from "@/components/ui/status";
 import { FilterField, adminInput } from "@/components/admin/action-forms";
 
@@ -65,7 +65,8 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
 
   return (
     <div>
-      <PageHeader title="Users" description={`${total} ${total === 1 ? "account" : "accounts"} match the current filters.`} />
+      {str(sp, "deleted") && <Alert tone="success">The account was permanently deleted. The audit log keeps a record of who deleted it and why.</Alert>}
+      <PageHeader title={status === "PENDING" ? "Pending approval" : "Users"} description={`${total} ${total === 1 ? "account" : "accounts"} match the current filters.`} />
 
       <form method="get" className="mb-6 flex flex-wrap items-end gap-3 rounded-xl border border-line bg-card p-4" aria-label="Filter users">
         <FilterField label="Search" className="flex-1">

@@ -2,11 +2,13 @@ import type { Permission } from "@/lib/domain/permissions";
 import { isStaff } from "@/lib/domain/permissions";
 import type { Role } from "@/lib/generated/prisma";
 
+export type BadgeKey = "messages" | "notifications" | "leads" | "pendingUsers" | "payments" | "verifications" | "support" | "reports";
+
 export interface NavItem {
   href: string;
   label: string;
   icon: string; // lucide icon key, resolved in the client sidebar
-  badge?: "messages" | "notifications" | "leads";
+  badge?: BadgeKey;
 }
 
 export interface NavGroup {
@@ -69,15 +71,16 @@ export function navFor(roles: Role[], permissions: readonly Permission[] = []): 
   if (isStaff(roles)) {
     const admin: (NavItem & { perm: Permission })[] = [
       { href: "/admin", label: "Overview", icon: "chart", perm: "admin.access" },
-      { href: "/admin/support", label: "Support chat", icon: "message", perm: "support.chat" },
-      { href: "/admin/verifications", label: "Verifications", icon: "badge", perm: "verifications.review" },
-      { href: "/admin/payments", label: "Payments", icon: "wallet", perm: "payments.review" },
+      { href: "/admin/support", label: "Support chat", icon: "message", perm: "support.chat", badge: "support" },
+      { href: "/admin/verifications", label: "Verifications", icon: "badge", perm: "verifications.review", badge: "verifications" },
+      { href: "/admin/payments", label: "Payments", icon: "wallet", perm: "payments.review", badge: "payments" },
+      { href: "/admin/users?status=PENDING", label: "Pending approval", icon: "clock", perm: "users.view", badge: "pendingUsers" },
       { href: "/admin/users", label: "Users", icon: "users", perm: "users.view" },
       { href: "/admin/jobs", label: "Jobs & companies", icon: "briefcase", perm: "content.moderate" },
       { href: "/admin/jobs/new", label: "Post a job", icon: "plus", perm: "jobs.post" },
       { href: "/admin/services", label: "Services", icon: "wrench", perm: "content.moderate" },
       { href: "/admin/reviews", label: "Reviews", icon: "star", perm: "content.moderate" },
-      { href: "/admin/reports", label: "Reports & support", icon: "flag", perm: "reports.handle" },
+      { href: "/admin/reports", label: "Reports & support", icon: "flag", perm: "reports.handle", badge: "reports" },
       { href: "/admin/advertisements", label: "Advertisements", icon: "megaphone", perm: "ads.manage" },
       { href: "/admin/categories", label: "Categories & locations", icon: "tags", perm: "taxonomy.manage" },
       { href: "/admin/settings", label: "Platform settings", icon: "settings", perm: "settings.manage" },

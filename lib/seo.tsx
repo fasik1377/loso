@@ -8,14 +8,14 @@ import { appUrl } from "@/lib/config";
 export const SITE_URL = appUrl.replace(/\/$/, "");
 export const SITE_NAME = "Looso";
 /** Spellings people type when looking for us; listed as alternate names in structured data. */
-export const SITE_ALT_NAMES = ["Loso", "Luso", "Lo", "Loo", "ሉሶ", "Looso Hawassa", "Looso Ethiopia", "Looso Jobs"];
+export const SITE_ALT_NAMES = ["Loso", "Luso", "Lo", "Loo", "ሎሶ", "Looso Hawassa", "Looso Ethiopia", "Looso Jobs"];
 export const SITE_TAGLINE = "Every Skill Has Value.";
 export const SITE_DESCRIPTION =
-  "Looso (ሉሶ) is Hawassa's jobs and local services marketplace. Find jobs and vacancies in Hawassa, Sidama, and hire verified electricians, plumbers, drivers, cleaners, carpenters and other skilled workers near you.";
+  "Looso (ሎሶ) is Hawassa's jobs and local services marketplace. Find jobs and vacancies in Hawassa, Sidama, and hire verified electricians, plumbers, drivers, cleaners, carpenters and other skilled workers near you.";
 export const SITE_KEYWORDS = [
   "Looso",
   "Loso",
-  "ሉሶ",
+  "ሎሶ",
   "jobs in Hawassa",
   "Hawassa jobs",
   "Hawassa vacancy",

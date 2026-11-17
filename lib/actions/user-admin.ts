@@ -1,0 +1,122 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { AppError, type ActionResult } from "@/lib/errors";
+import { assertPermission } from "@/lib/auth/guards";
+import { rateLimit } from "@/lib/rate-limit";
+import { confirmPassword } from "@/lib/services/auth";
+import { PAYMENT_METHODS } from "@/lib/domain/payment-methods";
+import { formatPhone } from "@/lib/phone";
+import {
+  adminResetPassword,
+  adminSignOutEverywhere,
+  adminUnlock,
+  adminUpdateDetails,
+  deleteUserPermanently,
+  recordPaymentReceived,
+} from "@/lib/services/user-admin";
+import type { StaffActionResult } from "./staff";
+import { safeAction } from "./safe";
+
+const userId = (form: FormData) => z.string().min(1).max(40).parse(form.get("id"));
+
+function refresh(id: string) {
+  revalidatePath("/admin/users");
+  revalidatePath(`/admin/users/${id}`);
+  revalidatePath("/admin/payments");
+}
+
+/** Cash handed to an admin, or a transfer found on the statement: confirm the fee (and optionally approve the account). */
+export async function recordPaymentAction(_: ActionResult | null, form: FormData): Promise<ActionResult> {
+  return safeAction(async () => {
+    const actor = await assertPermission("payments.review");
+    const id = userId(form);
+    const method = z.enum(PAYMENT_METHODS, { message: "Choose how the money was received" }).parse(form.get("method"));
+    const note = String(form.get("note") ?? "").trim().slice(0, 500) || undefined;
+    const r = await recordPaymentReceived(actor, id, { method, note, activate: form.get("activate") === "1" });
+    refresh(id);
+    revalidatePath("/admin/verifications");
+    const tail = r.activated ? " The account is now active." : r.activationBlockedReason ? ` Not activated yet: ${r.activationBlockedReason}` : "";
+    return { ok: true, message: `Payment confirmed. Receipt ${r.receiptNumber}. The worker was notified.${tail}` };
+  });
+}
+
+export async function signOutEverywhereAction(_: ActionResult | null, form: FormData): Promise<ActionResult> {
+  return safeAction(async () => {
+    const actor = await assertPermission("users.manage");
+    const count = await adminSignOutEverywhere(actor, userId(form));
+    return { ok: true, message: count ? `Signed out of ${count} device(s).` : "They were not signed in anywhere." };
+  });
+}
+
+export async function unlockUserAction(_: ActionResult | null, form: FormData): Promise<ActionResult> {
+  return safeAction(async () => {
+    const actor = await assertPermission("users.manage");
+    await adminUnlock(actor, userId(form));
+    revalidatePath(`/admin/users/${userId(form)}`);
+    return { ok: true, message: "Account unlocked. They can sign in again." };
+  });
+}
+
+// ─── Sensitive changes: confirmed with the admin's own password ───────────────
+
+async function sensitive(form: FormData, permission: "users.manage" | "users.delete") {
+  const actor = await assertPermission(permission);
+  await rateLimit(`useradmin:${actor.id}`, 30, 60 * 60);
+  await confirmPassword(actor.id, String(form.get("confirmPassword") ?? ""));
+  return actor;
+}
+
+async function run(fn: () => Promise<StaffActionResult>): Promise<StaffActionResult> {
+  try {
+    return await fn();
+  } catch (e) {
+    if (e instanceof z.ZodError) return { ok: false, error: e.issues[0]?.message ?? "Please check the form." };
+    if (e instanceof AppError) return { ok: false, error: e.message };
+    throw e;
+  }
+}
+
+export async function adminResetPasswordAction(_: StaffActionResult | null, form: FormData): Promise<StaffActionResult> {
+  return run(async () => {
+    const actor = await sensitive(form, "users.manage");
+    const id = userId(form);
+    const tempPassword = await adminResetPassword(actor, id);
+    return {
+      ok: true,
+      message: "Password changed. They were signed out everywhere and must choose their own password at next sign-in.",
+      credentials: { name: String(form.get("name") ?? ""), phone: formatPhone(String(form.get("phone") ?? "")), username: null, tempPassword },
+    };
+  });
+}
+
+const detailsSchema = z.object({
+  fullName: z.string().trim().min(2, "Enter the full name").max(100),
+  phone: z.string().trim().min(9, "Enter a phone number").max(20),
+  email: z.string().trim().max(200).optional(),
+});
+
+export async function adminUpdateDetailsAction(_: StaffActionResult | null, form: FormData): Promise<StaffActionResult> {
+  return run(async () => {
+    const actor = await sensitive(form, "users.manage");
+    const id = userId(form);
+    await adminUpdateDetails(actor, id, detailsSchema.parse({ fullName: form.get("fullName"), phone: form.get("phone"), email: form.get("email") ?? undefined }));
+    refresh(id);
+    return { ok: true, message: "Details saved. The member was notified." };
+  });
+}
+
+export async function deleteUserAction(_: StaffActionResult | null, form: FormData): Promise<StaffActionResult> {
+  const result = await run(async () => {
+    const actor = await sensitive(form, "users.delete");
+    const id = userId(form);
+    if (String(form.get("typed") ?? "").trim().toUpperCase() !== "DELETE") throw new AppError("Type DELETE to confirm.");
+    await deleteUserPermanently(actor, id, String(form.get("reason") ?? ""));
+    revalidatePath("/admin/users");
+    return { ok: true };
+  });
+  if (result.ok) redirect("/admin/users?deleted=1");
+  return result;
+}

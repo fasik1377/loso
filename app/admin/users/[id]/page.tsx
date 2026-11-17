@@ -10,6 +10,7 @@ import { fileUrl } from "@/lib/services/files";
 import { nationalIdForStaff } from "@/lib/services/identity";
 import { NATIONAL_ID_LABELS } from "@/lib/domain/national-id";
 import { formatMoney, formatRange } from "@/lib/money";
+import { paymentMethodLabel } from "@/lib/domain/payment-methods";
 import { formatDate, formatDateTime, humanize } from "@/lib/format";
 import {
   accountStatusAction,
@@ -19,7 +20,10 @@ import {
 } from "@/lib/actions/admin";
 import { Alert, Badge, Card, CardBody, PageHeader, Table } from "@/components/ui/primitives";
 import { StatusBadge, Stars } from "@/components/ui/status";
-import { ActionButton, FileLink, ReasonForm, SectionTitle } from "@/components/admin/action-forms";
+import { ActionButton, FileLink, ReasonForm, SectionTitle, adminInput } from "@/components/admin/action-forms";
+import { RecordPaymentForm } from "@/components/admin/user-admin-forms";
+import { StaffActionForm } from "@/components/admin/staff-forms";
+import { adminResetPasswordAction, adminUpdateDetailsAction, deleteUserAction, signOutEverywhereAction, unlockUserAction } from "@/lib/actions/user-admin";
 
 export const metadata: Metadata = { title: "User details" };
 
@@ -168,19 +172,56 @@ export default async function AdminUserDetailPage({ params }: PageProps<"/admin/
             {canManageTarget && can("users.manage") && (
               <div className="flex flex-wrap gap-2">
                 {(user.status === "ACTIVE" || user.status === "PENDING") && (
-                  <ReasonForm action={accountStatusAction} fields={{ id: user.id, action: "suspend" }} label="Suspend" />
+                  <ReasonForm action={accountStatusAction} fields={{ id: user.id, action: "suspend" }} label="Ban (suspend)" />
                 )}
                 {user.status === "SUSPENDED" && (
-                  <ActionButton action={accountStatusAction} fields={{ id: user.id, action: "reactivate" }} label="Reactivate" variant="primary" />
+                  <ActionButton action={accountStatusAction} fields={{ id: user.id, action: "reactivate" }} label="Lift ban (reactivate)" variant="primary" />
                 )}
               </div>
             )}
 
             {canManageTarget && can("users.manage") && (
-              <div>
-                <ActionButton action={issueResetLinkAction} fields={{ id: user.id }} label="Issue password reset link" />
-                <p className="mt-1 text-xs text-muted">Only share the link after confirming the person&apos;s identity.</p>
+              <div className="space-y-3 border-t border-line pt-4">
+                <p className="text-sm font-medium text-ink">Sign-in &amp; password</p>
+                <div className="flex flex-wrap gap-2">
+                  <ActionButton action={signOutEverywhereAction} fields={{ id: user.id }} label="Sign out everywhere" />
+                  {(user.failedLogins > 0 || user.lockedUntil) && <ActionButton action={unlockUserAction} fields={{ id: user.id }} label="Unlock sign-in" />}
+                </div>
+                <details className="rounded-lg border border-line p-3">
+                  <summary className="cursor-pointer text-sm font-semibold text-brand">Change password…</summary>
+                  <div className="mt-3">
+                    <p className="mb-3 text-xs text-muted">Creates a temporary password shown once. They are signed out everywhere and must choose a new password when they sign in.</p>
+                    <StaffActionForm action={adminResetPasswordAction} submitLabel="Set temporary password" hidden={{ id: user.id, name: user.fullName, phone: user.phone }} />
+                  </div>
+                </details>
+                <div>
+                  <ActionButton action={issueResetLinkAction} fields={{ id: user.id }} label="Issue password reset link" />
+                  <p className="mt-1 text-xs text-muted">Only share passwords or links after confirming the person&apos;s identity.</p>
+                </div>
+                <details className="rounded-lg border border-line p-3">
+                  <summary className="cursor-pointer text-sm font-semibold text-brand">Edit name, phone or email…</summary>
+                  <div className="mt-3">
+                    <StaffActionForm action={adminUpdateDetailsAction} submitLabel="Save details" hidden={{ id: user.id }}>
+                      <label className="block text-sm"><span className="mb-1 block font-medium text-ink">Full name</span><input name="fullName" defaultValue={user.fullName} required minLength={2} maxLength={100} className={adminInput} /></label>
+                      <label className="block text-sm"><span className="mb-1 block font-medium text-ink">Phone</span><input name="phone" defaultValue={user.phone} required className={adminInput} /></label>
+                      <label className="block text-sm"><span className="mb-1 block font-medium text-ink">Email (optional)</span><input name="email" type="email" defaultValue={user.email ?? ""} className={adminInput} /></label>
+                    </StaffActionForm>
+                  </div>
+                </details>
               </div>
+            )}
+
+            {canManageTarget && can("users.delete") && (
+              <details className="rounded-lg border border-danger/40 p-3">
+                <summary className="cursor-pointer text-sm font-semibold text-danger">Delete account permanently…</summary>
+                <div className="mt-3">
+                  <p className="mb-3 text-xs text-muted">Removes the account and all of its data: profile, services, requests, reviews, messages and payment records. This cannot be undone. To keep the records, ban the account instead.</p>
+                  <StaffActionForm action={deleteUserAction} submitLabel="Delete permanently" variant="danger" hidden={{ id: user.id }} confirmText={`Permanently delete ${user.fullName}? This cannot be undone.`}>
+                    <label className="block text-sm"><span className="mb-1 block font-medium text-ink">Reason (kept in the audit log)</span><input name="reason" required minLength={5} maxLength={500} className={adminInput} /></label>
+                    <label className="block text-sm"><span className="mb-1 block font-medium text-ink">Type DELETE to confirm</span><input name="typed" required autoComplete="off" className={adminInput} /></label>
+                  </StaffActionForm>
+                </div>
+              </details>
             )}
 
             {!isSelf && can("roles.manage") && !roles.includes("SUPER_ADMIN") && (
@@ -215,7 +256,17 @@ export default async function AdminUserDetailPage({ params }: PageProps<"/admin/
                 {payment.reviewedAt ? `${formatDateTime(payment.reviewedAt)}${payment.reviewedBy ? ` by ${payment.reviewedBy.fullName}` : ""}` : "—"}
               </Item>
             </dl>
-            {payment.reviewNote && <Alert tone="warning" title="Review note">{payment.reviewNote}</Alert>}
+            {payment.reviewNote && <Alert tone={payment.status === "VERIFIED" ? "neutral" : "warning"} title="Review note">{payment.reviewNote}</Alert>}
+            {can("payments.review") && !isSelf && payment.status !== "VERIFIED" && payment.status !== "WAIVED" && (
+              <div className="max-w-md rounded-xl border border-teal/40 bg-teal-50/40 p-4">
+                <RecordPaymentForm
+                  userId={user.id}
+                  amount={formatMoney(payment.amountMinor, payment.currency)}
+                  canActivate={can("verifications.review") && user.status === "PENDING"}
+                  defaultMethod={payment.transactions.find((t) => t.status === "SUBMITTED")?.method}
+                />
+              </div>
+            )}
             {payment.transactions.length > 0 && (
               <Table>
                 <thead>
@@ -233,7 +284,7 @@ export default async function AdminUserDetailPage({ params }: PageProps<"/admin/
                   {payment.transactions.map((t) => (
                     <tr key={t.id}>
                       <td className="whitespace-nowrap">{formatDateTime(t.createdAt)}</td>
-                      <td>{humanize(t.method ?? t.provider)}</td>
+                      <td>{paymentMethodLabel(t.method ?? t.provider)}</td>
                       <td className="font-mono text-xs">{t.providerReference ?? "—"}</td>
                       <td className="whitespace-nowrap">{formatMoney(t.amountMinor, t.currency)}</td>
                       <td>

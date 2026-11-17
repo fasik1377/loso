@@ -16,7 +16,7 @@ import { inputClass } from "@/components/ui/form";
 export const metadata: Metadata = {
   title: "Jobs in Hawassa — latest vacancies in Sidama",
   description:
-    "Find jobs and vacancies in Hawassa and Sidama, Ethiopia: full-time, part-time, contract and daily labor work from verified employers. Apply online on Looso (ሉሶ).",
+    "Find jobs and vacancies in Hawassa and Sidama, Ethiopia: full-time, part-time, contract and daily labor work from verified employers. Apply online on Looso (ሎሶ).",
   alternates: { canonical: "/jobs" },
   openGraph: { url: "/jobs", title: "Jobs in Hawassa | Looso" },
 };

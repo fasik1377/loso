@@ -176,6 +176,28 @@ ad is moderated. Scheduled/Active/Expired are derived from dates. Clicks pass th
 `/api/ads/:id/click`, which only redirects to sanitized http(s) URLs. Impressions and clicks are
 tracked. Advertising payments are separate from registration fees and are handled offline for now.
 
+### Registration fee: cash or transfer, confirmed by an admin
+
+- Workers pay in **cash** (handed to a Looso administrator) or by **bank / Telebirr transfer**. They can tap “I have paid”, but they don’t have to.
+- Staff with **Review payments** confirm a payment from *Admin → Payments* (“Not paid yet” list, searchable by name or phone) or from the member’s page. The admin picks the method, can add a note, and can approve the account in the same step when the documents are already approved.
+- Each confirmation creates a confirmed transaction with a receipt number, is recorded in the audit log, and notifies the worker. Two admins can’t confirm the same payment twice.
+
+### Admin badges and alerts
+
+- The admin menu shows live counts (refreshed every 30 s) for pending approvals, payments waiting, documents to review, support chats waiting, open reports and the admin’s own notifications. Each count only appears for staff who have the matching privilege.
+- New worker or employer registrations, “I have paid” and submitted documents also send an in-app notification to the staff who handle them.
+
+### Managing members (admin)
+
+On *Admin → Users → (member)*:
+
+- **Ban (suspend)** with a reason (signs them out everywhere), or **Lift ban**.
+- **Change password**: sets a temporary password, shown once. They are signed out everywhere and must choose their own at next sign-in. The reset link is still available.
+- **Sign out everywhere** and **Unlock sign-in** (after too many wrong passwords).
+- **Edit name, phone or email**. Phone and email stay unique. A new phone number signs them out.
+- **Delete account permanently** needs the **Delete users** privilege. It is not in any default role, so the super admin grants it explicitly. It requires a reason, typing DELETE and the admin’s password, and it cannot be undone. The audit log keeps who deleted the account and why.
+- Password, details and delete changes all require the admin to re-enter their own password. Only the super admin can change other admin accounts, and the super admin account can’t be changed here.
+
 ## Security notes
 
 - **Admins & privileges** — the super admin (created with `npm run admin:create`) manages every other
@@ -217,7 +239,7 @@ tracked. Advertising payments are separate from registration fees and are handle
 ## Search engine optimisation
 
 - `lib/seo.tsx` holds the brand identity (with the spellings people search: Looso, Loso, Luso, Lo, Loo,
-  ሉሶ), Hawassa location signals and schema.org structured data: Organization + WebSite (site search) on
+  ሎሶ), Hawassa location signals and schema.org structured data: Organization + WebSite (site search) on
   the homepage, **JobPosting** on every open vacancy (eligible for Google's job search), breadcrumbs.
 - Every public page has its own title, description and canonical URL (jobs, categories, workers,
   companies). `/sitemap.xml` is built live from published jobs, listed workers, companies and categories;

@@ -7,7 +7,8 @@ import type { Role } from "@/lib/generated/prisma";
 export const PERMISSIONS = [
   "admin.access",
   "users.view",
-  "users.manage", // suspend / reactivate
+  "users.manage", // suspend / reactivate, reset passwords, edit details
+  "users.delete", // permanently delete member accounts (not in any role default)
   "roles.manage", // grant/revoke staff roles (super admin only)
   "verifications.review",
   "payments.review",
@@ -62,7 +63,8 @@ export function hasPermission(roles: readonly Role[], permission: Permission): b
 export const PERMISSION_INFO: Record<Permission, { label: string; description: string; group: "Access" | "People" | "Money" | "Content" | "Platform" }> = {
   "admin.access": { label: "Admin area", description: "Can open the admin dashboard at all (required for any other privilege).", group: "Access" },
   "users.view": { label: "View users", description: "See member accounts and their details.", group: "People" },
-  "users.manage": { label: "Manage users", description: "Suspend, reactivate and reject member accounts.", group: "People" },
+  "users.manage": { label: "Manage users", description: "Ban, reactivate and reject accounts, reset passwords, edit details, sign users out.", group: "People" },
+  "users.delete": { label: "Delete users", description: "Permanently delete member accounts and all their data. Cannot be undone.", group: "People" },
   "verifications.review": { label: "Verify identities", description: "Review ID and company documents, approve accounts, see National ID details.", group: "People" },
   "support.chat": { label: "Support chat", description: "Answer members in the support inbox.", group: "People" },
   "payments.review": { label: "Review payments", description: "Confirm or reject registration fee payments and see payment proofs.", group: "Money" },

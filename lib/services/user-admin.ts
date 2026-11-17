@@ -1,0 +1,201 @@
+import "server-only";
+import { randomUUID } from "node:crypto";
+import { db } from "@/lib/db";
+import { AppError, conflict, forbidden, notFound } from "@/lib/errors";
+import { audit } from "@/lib/audit";
+import { notify } from "@/lib/notifications";
+import { hashPassword } from "@/lib/auth/password";
+import { destroyAllSessions, type SessionUser } from "@/lib/auth/session";
+import { canActivate } from "@/lib/domain/account";
+import { STAFF_ROLES, userCan } from "@/lib/domain/permissions";
+import { manualProvider } from "@/lib/payments/providers";
+import { normalizePhone } from "@/lib/phone";
+import { PAYMENT_METHOD_LABELS, type PaymentMethod } from "@/lib/domain/payment-methods";
+import { activateUser, getAccountSnapshot } from "./accounts";
+import { temporaryPassword } from "./staff";
+
+
+/**
+ * Loads a member an administrator wants to act on. Nobody acts on themselves, the super admin is
+ * never changed here, and other staff accounts can only be changed by the super admin.
+ */
+async function loadTarget(actor: SessionUser, userId: string) {
+  if (userId === actor.id) throw forbidden("You can't do this to your own account.");
+  const target = await db.user.findUnique({ where: { id: userId }, include: { roles: true } });
+  if (!target) throw notFound("Account not found.");
+  const roles = target.roles.map((r) => r.role);
+  if (roles.includes("SUPER_ADMIN")) throw forbidden("The super admin account can't be changed here.");
+  if (roles.some((r) => STAFF_ROLES.includes(r)) && !actor.roles.includes("SUPER_ADMIN")) {
+    throw forbidden("Only the super admin can change admin accounts.");
+  }
+  return { target, roles };
+}
+
+// ─── Payments received in person or by transfer ──────────────────────────────
+
+/**
+ * An administrator confirms that the registration fee was received: cash in hand, or a transfer
+ * they found on the statement. Works whether or not the worker pressed "I have paid" first.
+ * Records a confirmed transaction with a receipt number, notifies the worker and, when asked and
+ * allowed (documents already approved), activates the account in the same step.
+ */
+export async function recordPaymentReceived(
+  actor: SessionUser,
+  userId: string,
+  input: { method: PaymentMethod; note?: string; activate?: boolean },
+): Promise<{ receiptNumber: string; activated: boolean; activationBlockedReason?: string }> {
+  if (userId === actor.id) throw forbidden("You cannot confirm your own payment.");
+  const payment = await db.registrationPayment.findUnique({
+    where: { userId },
+    include: { transactions: { where: { status: "SUBMITTED" }, orderBy: { createdAt: "desc" } } },
+  });
+  if (!payment) throw notFound("No registration fee applies to this account.");
+  if (payment.status === "VERIFIED" || payment.status === "WAIVED") throw conflict("This payment is already confirmed.");
+
+  const now = new Date();
+  const receiptNumber = `LOOSO-R-${now.getFullYear()}-${payment.id.toUpperCase()}`;
+  await db.$transaction(async (tx) => {
+    const latest = payment.transactions[0];
+    if (latest) {
+      // The worker already said "I have paid": confirm that record (with the method actually used).
+      const moved = await tx.paymentTransaction.updateMany({
+        where: { id: latest.id, status: "SUBMITTED" },
+        data: { status: "SUCCEEDED", method: input.method, verifiedAt: now, verifiedById: actor.id },
+      });
+      if (moved.count !== 1) throw conflict("This payment was just processed by someone else.");
+      // Any older duplicate "I have paid" entries are closed so only one payment counts.
+      await tx.paymentTransaction.updateMany({
+        where: { registrationPaymentId: payment.id, status: "SUBMITTED", id: { not: latest.id } },
+        data: { status: "REJECTED", failureReason: "Superseded by the confirmed payment", verifiedById: actor.id },
+      });
+    } else {
+      await tx.paymentTransaction.create({
+        data: {
+          userId,
+          purpose: "REGISTRATION",
+          registrationPaymentId: payment.id,
+          provider: manualProvider.id,
+          method: input.method,
+          idempotencyKey: randomUUID(),
+          providerReference: `LOOSO-${randomUUID().replace(/-/g, "").slice(0, 10).toUpperCase()}`,
+          amountMinor: payment.amountMinor,
+          currency: payment.currency,
+          status: "SUCCEEDED",
+          verifiedAt: now,
+          verifiedById: actor.id,
+        },
+      });
+    }
+    // Conditional update: two admins confirming at the same moment can't both succeed.
+    const updated = await tx.registrationPayment.updateMany({
+      where: { id: payment.id, status: { in: ["AWAITING_PAYMENT", "REJECTED", "UNDER_REVIEW"] } },
+      data: { status: "VERIFIED", reviewedById: actor.id, reviewedAt: now, reviewNote: input.note ?? null, receiptNumber },
+    });
+    if (updated.count !== 1) throw conflict("This payment is already confirmed.");
+    await audit(
+      { actorId: actor.id, action: "payment.record_received", entityType: "RegistrationPayment", entityId: payment.id, metadata: { method: input.method, note: input.note ?? null } },
+      tx,
+    );
+    await notify(
+      {
+        userId,
+        type: "PAYMENT",
+        title: "Registration payment confirmed",
+        body: `Looso received your payment (${PAYMENT_METHOD_LABELS[input.method]}). Receipt ${receiptNumber}.`,
+        link: "/account-status",
+      },
+      tx,
+    );
+  });
+
+  if (!input.activate) return { receiptNumber, activated: false };
+  if (!userCan(actor, "verifications.review")) return { receiptNumber, activated: false, activationBlockedReason: "You don't have the privilege to approve accounts." };
+  const { snapshot } = await getAccountSnapshot(userId);
+  if (snapshot.status !== "PENDING") return { receiptNumber, activated: false };
+  const check = canActivate(snapshot);
+  if (!check.ok) return { receiptNumber, activated: false, activationBlockedReason: check.reason };
+  await activateUser(actor, userId, "Activated when the registration payment was confirmed");
+  return { receiptNumber, activated: true };
+}
+
+// ─── Account controls ────────────────────────────────────────────────────────
+
+/** Sets a new temporary password (shown once to the admin). The person is signed out everywhere and must choose their own at next sign-in. */
+export async function adminResetPassword(actor: SessionUser, userId: string): Promise<string> {
+  await loadTarget(actor, userId);
+  const tempPassword = temporaryPassword();
+  await db.user.update({
+    where: { id: userId },
+    data: { passwordHash: await hashPassword(tempPassword), mustChangePassword: true, failedLogins: 0, lockedUntil: null },
+  });
+  await destroyAllSessions(userId);
+  await db.passwordResetToken.deleteMany({ where: { userId } });
+  await audit({ actorId: actor.id, action: "user.password_reset_by_admin", entityType: "User", entityId: userId });
+  await notify({ userId, type: "ACCOUNT", title: "Your password was reset by Looso support", body: "Sign in with the temporary password you were given, then choose a new one.", link: "/account/password" });
+  return tempPassword;
+}
+
+/** Ends every session of the member (e.g. a lost phone). */
+export async function adminSignOutEverywhere(actor: SessionUser, userId: string): Promise<number> {
+  await loadTarget(actor, userId);
+  const { count } = await db.session.deleteMany({ where: { userId } });
+  await audit({ actorId: actor.id, action: "user.sessions_revoked", entityType: "User", entityId: userId, metadata: { sessions: count } });
+  return count;
+}
+
+/** Unlocks an account locked by too many wrong passwords. */
+export async function adminUnlock(actor: SessionUser, userId: string) {
+  await loadTarget(actor, userId);
+  await db.user.update({ where: { id: userId }, data: { failedLogins: 0, lockedUntil: null } });
+  await audit({ actorId: actor.id, action: "user.unlock", entityType: "User", entityId: userId });
+}
+
+/** Corrects a member's name, phone or email (phone and email stay unique). */
+export async function adminUpdateDetails(actor: SessionUser, userId: string, input: { fullName: string; phone: string; email?: string }) {
+  const { target } = await loadTarget(actor, userId);
+  const fullName = input.fullName.trim();
+  if (fullName.length < 2 || fullName.length > 100) throw new AppError("Enter the full name (2–100 characters).");
+  const phone = normalizePhone(input.phone);
+  if (!phone) throw new AppError("Enter a valid Ethiopian phone number.");
+  const email = input.email?.trim().toLowerCase() || null;
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new AppError("Enter a valid email address.");
+  const clash = await db.user.findFirst({
+    where: { id: { not: userId }, OR: [{ phone }, ...(email ? [{ email }] : [])] },
+    select: { phone: true },
+  });
+  if (clash) throw conflict(clash.phone === phone ? "Another account already uses this phone number." : "Another account already uses this email.");
+
+  const changed = [fullName !== target.fullName && "name", phone !== target.phone && "phone", email !== (target.email ?? null) && "email"].filter(Boolean) as string[];
+  if (changed.length === 0) throw new AppError("Nothing changed.");
+  await db.user.update({ where: { id: userId }, data: { fullName, phone, email } });
+  // Only which fields changed is recorded, not the personal values themselves.
+  await audit({ actorId: actor.id, action: "user.details_update", entityType: "User", entityId: userId, metadata: { changed } });
+  await notify({ userId, type: "ACCOUNT", title: "Your account details were updated", body: `Looso support changed your ${changed.join(", ")}.`, link: "/dashboard/settings" });
+  // A new phone number is a new sign-in name: end existing sessions.
+  if (changed.includes("phone")) await destroyAllSessions(userId);
+}
+
+/**
+ * Permanently deletes an account and everything that belongs to it (profile, services, requests,
+ * reviews, messages, payments, files…). Cannot be undone. The audit log keeps that it happened,
+ * by whom and why, but not the person's data.
+ */
+export async function deleteUserPermanently(actor: SessionUser, userId: string, reason: string) {
+  if (!reason || reason.trim().length < 5) throw new AppError("Write the reason for deleting this account (at least 5 characters).");
+  const { roles } = await loadTarget(actor, userId);
+  await db.$transaction(
+    async (tx) => {
+      // Records that point at this user without a cascade are cleared or removed first.
+      await tx.user.updateMany({ where: { activatedById: userId }, data: { activatedById: null } });
+      const jobs = await tx.job.findMany({ where: { postedById: userId }, select: { id: true } });
+      for (const j of jobs) await tx.job.delete({ where: { id: j.id } });
+      await tx.jobLead.updateMany({ where: { customerId: userId }, data: { customerId: null } });
+      await tx.jobLead.deleteMany({ where: { workerId: userId } });
+      await tx.conversation.deleteMany({ where: { kind: "SUPPORT", ownerId: userId } });
+      await tx.session.deleteMany({ where: { userId } });
+      await tx.user.delete({ where: { id: userId } });
+      await audit({ actorId: actor.id, action: "user.delete", entityType: "User", entityId: userId, metadata: { roles, reason: reason.trim().slice(0, 500) } }, tx);
+    },
+    { timeout: 60_000 },
+  );
+}

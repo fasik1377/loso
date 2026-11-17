@@ -8,6 +8,7 @@ import {
   BadgeCheck,
   Bell,
   Briefcase,
+  Clock,
   Building2,
   ChartColumn,
   FileText,
@@ -32,7 +33,7 @@ import {
   X,
 } from "lucide-react";
 import { cx } from "@/components/ui/primitives";
-import type { NavGroup } from "./nav-config";
+import type { BadgeKey, NavGroup } from "./nav-config";
 
 const ICONS = {
   home: Home,
@@ -40,6 +41,7 @@ const ICONS = {
   briefcase: Briefcase,
   file: FileText,
   wrench: Wrench,
+  clock: Clock,
   star: Star,
   message: MessageSquare,
   headphones: Headphones,
@@ -62,13 +64,13 @@ const ICONS = {
 
 /** Polls unread counts every 30s (basic polling — no realtime provider configured). */
 function useCounts() {
-  const [counts, setCounts] = useState({ messages: 0, notifications: 0, leads: 0 });
+  const [counts, setCounts] = useState<Record<BadgeKey, number>>({ messages: 0, notifications: 0, leads: 0, pendingUsers: 0, payments: 0, verifications: 0, support: 0, reports: 0 });
   useEffect(() => {
     let alive = true;
     const load = () =>
       fetch("/api/me/counts", { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : null))
-        .then((d) => alive && d && setCounts(d))
+        .then((d) => alive && d && setCounts((c) => ({ ...c, ...d })))
         .catch(() => undefined);
     load();
     const t = setInterval(load, 30_000);
@@ -116,7 +118,7 @@ export function Sidebar({ groups }: { groups: NavGroup[] }) {
                     <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                     <span className="flex-1">{item.label}</span>
                     {count > 0 && (
-                      <span className="rounded-full bg-gold px-2 text-xs font-bold text-on-gold" aria-label={`${count} unread`}>
+                      <span className="rounded-full bg-gold px-2 text-xs font-bold text-on-gold" aria-label={`${count} waiting`}>
                         {count > 99 ? "99+" : count}
                       </span>
                     )}
