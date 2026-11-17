@@ -100,11 +100,18 @@ describe.skipIf(!enabled)("workflows (database)", async () => {
     const support = await db.conversation.findMany({ where: { kind: "SUPPORT", ownerId: { in: created } }, select: { id: true } });
     await db.message.deleteMany({ where: { conversationId: { in: support.map((c) => c.id) } } });
     await db.conversation.deleteMany({ where: { id: { in: support.map((c) => c.id) } } });
-    // One at a time: on MongoDB Prisma emulates cascades, and a bulk delete can outlast the
-    // transaction window on a high-latency connection.
-    for (const id of created) await db.user.delete({ where: { id } }).catch(() => undefined);
+    // Per user (not one bulk delete): on MongoDB Prisma emulates cascades, and a bulk delete can
+    // outlast the transaction window on a high-latency connection. A few run side by side so the
+    // cleanup finishes in time; a failed delete is retried once.
+    const queue = [...created];
+    const worker = async () => {
+      for (let id = queue.shift(); id; id = queue.shift()) {
+        await db.user.delete({ where: { id } }).catch(() => db.user.delete({ where: { id } }).catch(() => undefined));
+      }
+    };
+    await Promise.all(Array.from({ length: 6 }, worker));
     await db.$disconnect();
-  }, 600_000); // cleanup of emulated cascades is slow over high-latency links
+  }, 1_500_000); // cleanup of emulated cascades is slow over high-latency links
 
   it("worker registration: pending → payment verified → documents approved → activated", async () => {
     const admin = await staff();
@@ -262,6 +269,20 @@ describe.skipIf(!enabled)("workflows (database)", async () => {
     expect(snap.payment?.transactions).toHaveLength(1); // the reported one was confirmed, not duplicated
     expect(snap.payment?.transactions[0]).toMatchObject({ status: "SUCCEEDED", method: "bank_transfer" });
     await expect(ua.recordPaymentReceived(admin, admin.id, { method: "cash_office" })).rejects.toThrow(/own payment/);
+
+
+    // New members page: one "Approve" confirms cash, records the in-person ID check and activates.
+    const w3 = await register("WORKER");
+    await expect(ua.approveMember(admin, w3, { idCheckedInPerson: true })).rejects.toThrow(/how the registration fee was paid/);
+    await expect(ua.approveMember(admin, w3, { paymentMethod: "cash_office" })).rejects.toThrow(/identity/i);
+    const ok = await ua.approveMember(admin, w3, { paymentMethod: "cash_office", idCheckedInPerson: true, note: "Paid 200 birr at the office" });
+    expect(ok).toEqual({ paymentConfirmed: true, identity: "in_person" });
+    snap = await accounts.getAccountSnapshot(w3);
+    expect(snap.user.status).toBe("ACTIVE");
+    expect(snap.payment?.status).toBe("VERIFIED");
+    expect(snap.verification?.status).toBe("APPROVED");
+    expect(await db.auditLog.count({ where: { actorId: admin.id, action: { in: ["payment.record_received", "verification.in_person", "user.activate"] }, OR: [{ entityId: w3 }, { metadata: { equals: { userId: w3 } } }, { entityId: snap.payment!.id }] } })).toBeGreaterThanOrEqual(2);
+    await expect(ua.approveMember(admin, w3, {})).rejects.toThrow(/waiting for approval/);
 
     // Password reset by an admin: temporary password, must change it, signed out everywhere.
     await db.session.create({ data: { tokenHash: `ua-${run}-${w2}`, userId: w2, expiresAt: new Date(Date.now() + 3_600_000) } });

@@ -16,6 +16,7 @@ import {
   UserPlus,
   Users,
 } from "lucide-react";
+import type { Prisma } from "@/lib/generated/prisma";
 import { db } from "@/lib/db";
 import { publicJobWhere, jobCompanySelect } from "@/lib/services/jobs";
 import { publicWorkerWhere, workerUserSelect } from "@/lib/services/workers";
@@ -28,7 +29,8 @@ import { SitePageSkeleton } from "@/components/layout/site-page-skeleton";
 import { HeroSearch } from "@/components/marketplace/hero-search";
 import { HeroStageProvider, StageCaption, StagePhotos } from "@/components/marketplace/hero-stage";
 import { CategoryIcon } from "@/components/marketplace/category-icon";
-import { JobCard, WorkerCard } from "@/components/marketplace/cards";
+import { WorkerCard } from "@/components/marketplace/cards";
+import { CompanyJobsBoard } from "@/components/marketplace/company-jobs-board";
 import { AdCarouselSlot } from "@/components/marketplace/ad-carousel-slot";
 import { TopRatedShowcase } from "@/components/marketplace/spotlight";
 import { SpotlightPopup, type SpotlightItem } from "@/components/marketplace/spotlight-popup";
@@ -40,19 +42,45 @@ import { JsonLd, organizationLd, websiteLd } from "@/lib/seo";
 import { NearbyWorkers } from "@/components/location/nearby-workers";
 import { AnimatedBackdrop } from "@/components/ui/animated-backdrop";
 
+/** Professional roles from companies: everything except daily labour and volunteering. */
+function professionalJobWhere(): Prisma.JobWhereInput {
+  return { AND: [publicJobWhere(), { employmentType: { notIn: ["DAILY_LABOR", "VOLUNTEER"] } }] };
+}
+
+async function hiringCompanies() {
+  const groups = await db.job.groupBy({
+    by: ["companyId"],
+    where: professionalJobWhere(),
+    _count: { _all: true },
+    orderBy: { _count: { companyId: "desc" } },
+    take: 5,
+  });
+  if (groups.length === 0) return [];
+  const companies = await db.company.findMany({
+    where: { id: { in: groups.map((g) => g.companyId) } },
+    select: { id: true, name: true, industry: true, logoFileId: true, status: true, isDemo: true },
+  });
+  const byId = new Map(companies.map((c) => [c.id, c]));
+  return groups.flatMap((g) => {
+    const c = byId.get(g.companyId);
+    return c ? [{ ...c, openCount: g._count._all }] : [];
+  });
+}
+
 async function HomePageContent() {
   await connection(); // live data: render per request
-  const [{ t }, services, jobCats, locations, jobs, workers, top, stats] = await Promise.all([
+  const [{ t }, services, jobCats, locations, jobs, hiring, workers, top, stats] = await Promise.all([
     getDictionary(),
     serviceCategories(),
     jobCategories(),
     areaLocations(),
     db.job.findMany({
-      where: publicJobWhere(),
+      where: professionalJobWhere(),
       include: { company: { select: jobCompanySelect }, location: true },
       orderBy: [{ isFeatured: "desc" }, { publishedAt: "desc" }],
       take: 6,
     }),
+    hiringCompanies(),
     db.workerProfile.findMany({
       where: publicWorkerWhere(),
       include: {
@@ -237,23 +265,8 @@ async function HomePageContent() {
         </div>
       </section>
 
-      {/* Jobs */}
-      <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6">
-        <Reveal>
-          <SectionHeading eyebrow={h.jobsEyebrow} title={h.jobsTitle} subtitle={h.jobsSubtitle} href="/jobs" linkLabel={h.browseAllJobs} />
-        </Reveal>
-        {jobs.length === 0 ? (
-          <EmptyState icon={<Briefcase className="h-8 w-8" />} title={h.noJobs} description={h.noJobsDesc} action={<ButtonLink href="/register?type=employer" variant="outline">{h.postJob}</ButtonLink>} />
-        ) : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {jobs.map((j, i) => (
-              <Reveal key={j.id} delay={i * 70}>
-                <JobCard job={j} />
-              </Reveal>
-            ))}
-          </div>
-        )}
-      </section>
+      {/* Professional jobs from companies */}
+      <CompanyJobsBoard jobs={jobs} companies={hiring} t={h.pro} />
 
       {/* Workers */}
       <section className="bg-card py-14">

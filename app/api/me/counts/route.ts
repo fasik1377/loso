@@ -16,7 +16,7 @@ export async function GET() {
     db.notification.count({ where: { userId: user.id, readAt: null } }),
     unreadMessageCount(user.id),
     user.roles.includes("WORKER") ? countNewLeads(user.id) : zero,
-    can("users.view") ? db.user.count({ where: { status: "PENDING" } }) : zero,
+    can("verifications.review") ? db.user.count({ where: { status: "PENDING" } }) : zero,
     can("payments.review") ? db.registrationPayment.count({ where: { status: "UNDER_REVIEW" } }) : zero,
     can("verifications.review") ? db.verificationSubmission.count({ where: { status: "SUBMITTED" } }) : zero,
     can("support.chat") ? supportWaitingCount() : zero,

@@ -14,9 +14,11 @@ import {
   adminSignOutEverywhere,
   adminUnlock,
   adminUpdateDetails,
+  approveMember,
   deleteUserPermanently,
   recordPaymentReceived,
 } from "@/lib/services/user-admin";
+import { setAccountStatus } from "@/lib/services/accounts";
 import type { StaffActionResult } from "./staff";
 import { safeAction } from "./safe";
 
@@ -119,4 +121,37 @@ export async function deleteUserAction(_: StaffActionResult | null, form: FormDa
   });
   if (result.ok) redirect("/admin/users?deleted=1");
   return result;
+}
+
+/** "Approve" on the New members page: confirm the fee (if needed), the identity check, then activate. */
+export async function approveMemberAction(_: ActionResult | null, form: FormData): Promise<ActionResult> {
+  return safeAction(async () => {
+    const actor = await assertPermission("verifications.review");
+    const id = userId(form);
+    const raw = String(form.get("method") ?? "");
+    const paymentMethod = raw ? z.enum(PAYMENT_METHODS, { message: "Choose how the money was received" }).parse(raw) : undefined;
+    const note = String(form.get("note") ?? "").trim().slice(0, 500) || undefined;
+    const r = await approveMember(actor, id, { paymentMethod, idCheckedInPerson: form.get("idInPerson") === "1", note });
+    refresh(id);
+    revalidatePath("/admin/approvals");
+    revalidatePath("/admin");
+    revalidatePath("/admin/verifications");
+    const parts = [r.paymentConfirmed && "payment confirmed", r.identity === "in_person" && "ID checked in person", r.identity === "documents" && "documents approved"].filter(Boolean);
+    return { ok: true, message: `Approved! ${parts.length ? `(${parts.join(", ")}) ` : ""}They can now use Looso and were notified.` };
+  });
+}
+
+/** "Deny" on the New members page: rejects the registration with a reason the person can read. */
+export async function denyMemberAction(_: ActionResult | null, form: FormData): Promise<ActionResult> {
+  return safeAction(async () => {
+    const actor = await assertPermission("verifications.review");
+    const id = userId(form);
+    const reason = String(form.get("note") ?? "").trim().slice(0, 1000);
+    if (reason.length < 3) throw new AppError("Write a short reason so the person knows why.");
+    await setAccountStatus(actor, id, "reject", reason);
+    refresh(id);
+    revalidatePath("/admin/approvals");
+    revalidatePath("/admin");
+    return { ok: true, message: "Registration denied. The person was notified with your reason." };
+  });
 }

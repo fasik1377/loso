@@ -71,10 +71,10 @@ export function navFor(roles: Role[], permissions: readonly Permission[] = []): 
   if (isStaff(roles)) {
     const admin: (NavItem & { perm: Permission })[] = [
       { href: "/admin", label: "Overview", icon: "chart", perm: "admin.access" },
-      { href: "/admin/support", label: "Support chat", icon: "message", perm: "support.chat", badge: "support" },
-      { href: "/admin/verifications", label: "Verifications", icon: "badge", perm: "verifications.review", badge: "verifications" },
+      { href: "/admin/approvals", label: "New members", icon: "usercheck", perm: "verifications.review", badge: "pendingUsers" },
       { href: "/admin/payments", label: "Payments", icon: "wallet", perm: "payments.review", badge: "payments" },
-      { href: "/admin/users?status=PENDING", label: "Pending approval", icon: "clock", perm: "users.view", badge: "pendingUsers" },
+      { href: "/admin/support", label: "Support chat", icon: "message", perm: "support.chat", badge: "support" },
+      { href: "/admin/verifications", label: "Documents", icon: "badge", perm: "verifications.review", badge: "verifications" },
       { href: "/admin/users", label: "Users", icon: "users", perm: "users.view" },
       { href: "/admin/jobs", label: "Jobs & companies", icon: "briefcase", perm: "content.moderate" },
       { href: "/admin/jobs/new", label: "Post a job", icon: "plus", perm: "jobs.post" },

@@ -25,16 +25,13 @@ import {
   UserPlus,
   Users,
 } from "lucide-react";
-import { canActivate } from "@/lib/domain/account";
 import { requirePermissionPage } from "@/lib/auth/guards";
 import { userCan, type Permission } from "@/lib/domain/permissions";
 import { db } from "@/lib/db";
 import { formatMoney } from "@/lib/money";
-import { formatDate, humanize, timeAgo } from "@/lib/format";
-import { activateUserAction } from "@/lib/actions/admin";
-import { Badge, ButtonLink, Card, CardBody, EmptyState, Table, cx } from "@/components/ui/primitives";
+import { humanize, timeAgo } from "@/lib/format";
+import { Badge, ButtonLink, Card, CardBody, cx } from "@/components/ui/primitives";
 import { StatusBadge } from "@/components/ui/status";
-import { ActionButton } from "@/components/admin/action-forms";
 import { supportWaitingCount } from "@/lib/services/messaging";
 import { AnimatedBackdrop } from "@/components/ui/animated-backdrop";
 
@@ -131,15 +128,6 @@ export default async function AdminOverviewPage() {
   const byRole = (r: string) => roleCounts.find((x) => x.role === r)?._count ?? 0;
   const requests = (s: string) => requestsByStatus.find((r) => r.status === s)?._count ?? 0;
 
-  const awaiting = pendingUsers.filter(
-    (u) =>
-      canActivate({
-        status: "PENDING",
-        roles: u.roles.map((r) => r.role),
-        payment: u.registrationPayments[0] ?? null,
-        verification: u.verifications[0] ?? null,
-      }).ok,
-  );
 
   // Sign-ups per day (market time zone) for the last two weeks.
   const dayKey = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" });
@@ -153,7 +141,7 @@ export default async function AdminOverviewPage() {
 
   const queues: { href: string; label: string; count: number; perm: Permission; icon: ReactNode }[] = [
     { href: "/admin/support", label: "Support chats waiting", count: supportWaiting, perm: "support.chat", icon: <Headphones className="h-5 w-5" /> },
-    { href: "#awaiting-approval", label: "Accounts awaiting approval", count: awaiting.length, perm: "verifications.review", icon: <UserCheck className="h-5 w-5" /> },
+    { href: "/admin/approvals", label: "New members waiting", count: pendingUsers.length, perm: "verifications.review", icon: <UserCheck className="h-5 w-5" /> },
     { href: "/admin/payments", label: "Payment reviews", count: pendingPayments, perm: "payments.review", icon: <CreditCard className="h-5 w-5" /> },
     { href: "/admin/verifications?type=user", label: "Identity verifications", count: pendingUserVerifications, perm: "verifications.review", icon: <FileCheck2 className="h-5 w-5" /> },
     { href: "/admin/verifications?type=company", label: "Company verifications", count: pendingCompanyVerifications, perm: "verifications.review", icon: <Building2 className="h-5 w-5" /> },
@@ -162,12 +150,13 @@ export default async function AdminOverviewPage() {
     { href: "/admin/advertisements?status=PENDING", label: "Pending ads", count: pendingAds, perm: "ads.manage", icon: <Megaphone className="h-5 w-5" /> },
   ];
   const visibleQueues = queues.filter((q) => can(q.perm));
+  const busyQueues = visibleQueues.filter((q) => q.count > 0);
   const attention = visibleQueues.reduce((n, q) => n + q.count, 0);
 
   const quickActions = [
+    { href: "/admin/approvals", label: "New members", perm: "verifications.review" as Permission, icon: <UserCheck className="h-4 w-4" /> },
     { href: "/admin/jobs/new", label: "Post a job", perm: "jobs.post" as Permission, icon: <PlusCircle className="h-4 w-4" /> },
     { href: "/admin/advertisements", label: "Create an ad", perm: "ads.manage" as Permission, icon: <Megaphone className="h-4 w-4" /> },
-    { href: "/admin/users?status=PENDING", label: "Pending users", perm: "users.view" as Permission, icon: <Users className="h-4 w-4" /> },
     { href: "/admin/settings", label: "Settings", perm: "settings.manage" as Permission, icon: <ShieldCheck className="h-4 w-4" /> },
   ].filter((a) => can(a.perm));
 
@@ -226,6 +215,83 @@ export default async function AdminOverviewPage() {
         </div>
       </section>
 
+      {/* New members: the most common job, first */}
+      {can("verifications.review") && (
+        <section aria-labelledby="new-members-title" className="rounded-3xl border-2 border-gold/50 bg-card p-5 shadow-sm sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 id="new-members-title" className="flex items-center gap-2 text-xl font-bold text-ink">
+                <UserCheck className="h-5 w-5 text-gold-600" aria-hidden="true" /> New members waiting for you
+                <Badge tone={pendingUsers.length ? "warning" : "success"}>{pendingUsers.length}</Badge>
+              </h2>
+              <p className="text-sm text-muted">Confirm their fee (cash or transfer), check their ID, then approve or deny.</p>
+            </div>
+            <ButtonLink href="/admin/approvals" variant="primary">
+              Open New members <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </ButtonLink>
+          </div>
+          {pendingUsers.length === 0 ? (
+            <p className="mt-4 flex items-center gap-2 text-sm text-success"><CheckCircle2 className="h-4 w-4" aria-hidden="true" /> Nobody is waiting. 🎉</p>
+          ) : (
+            <ul className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+              {[...pendingUsers].reverse().slice(0, 4).map((u, i) => {
+                const pay = u.registrationPayments[0]?.status;
+                const paid = !u.roles.some((r) => r.role === "WORKER") || !pay || pay === "VERIFIED" || pay === "WAIVED";
+                const idOk = u.verifications[0]?.status === "APPROVED";
+                return (
+                  <li key={u.id} style={{ animationDelay: `${i * 60}ms` }} className="animate-fade-up">
+                    <Link href={`/admin/approvals?q=${encodeURIComponent(u.phone)}`} className="flex items-center gap-3 rounded-2xl border border-line p-3 transition-all hover:-translate-y-0.5 hover:border-brand hover:shadow-md">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-50 text-sm font-bold text-brand" aria-hidden="true">
+                        {u.fullName.split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase()}
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block truncate font-semibold text-ink">{u.fullName}</span>
+                        <span className="block truncate text-xs text-muted">{u.roles.map((r) => humanize(r.role)).join(", ")} · {timeAgo(u.createdAt, now)}</span>
+                        <span className="mt-1 flex gap-1">
+                          <Badge tone={paid ? "success" : "warning"}>{paid ? "Fee ✓" : "Fee"}</Badge>
+                          <Badge tone={idOk ? "success" : "warning"}>{idOk ? "ID ✓" : "ID"}</Badge>
+                        </span>
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      )}
+
+      {/* Other things waiting: only the ones that need action */}
+      {visibleQueues.length > 0 && (
+        <section>
+          <Heading icon={<ClipboardList className="h-4 w-4" />} title="Your to-do list" description={busyQueues.length ? "Tap a card to deal with it." : undefined} />
+          {busyQueues.length === 0 ? (
+            <p className="flex items-center gap-2 rounded-2xl border border-success/30 bg-success/5 px-4 py-3 text-sm text-success">
+              <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> Everything is done. Nothing else needs you right now.
+            </p>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              {busyQueues.map((q, i) => (
+                <Link
+                  key={q.href}
+                  href={q.href}
+                  style={{ animationDelay: `${i * 60}ms` }}
+                  className="group relative animate-fade-up overflow-hidden rounded-2xl border border-gold/50 bg-card p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"
+                >
+                  <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1 bg-gold" />
+                  <span className="inline-flex rounded-xl bg-gold-50 p-2.5 text-gold-600" aria-hidden="true">{q.icon}</span>
+                  <p className="mt-3 text-3xl font-bold text-ink">{q.count}</p>
+                  <p className="text-sm text-muted">{q.label}</p>
+                  <p className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-brand">
+                    Open <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" aria-hidden="true" />
+                  </p>
+                </Link>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
       {/* Key numbers */}
       <section aria-label="Key numbers" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi
@@ -258,39 +324,6 @@ export default async function AdminOverviewPage() {
         />
       </section>
 
-      {/* Work queues */}
-      {visibleQueues.length > 0 && (
-        <section>
-          <Heading icon={<ClipboardList className="h-4 w-4" />} title="Work queues" description="Everything waiting for a staff decision." />
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            {visibleQueues.map((q, i) => (
-              <Link
-                key={q.href}
-                href={q.href}
-                style={{ animationDelay: `${i * 60}ms` }}
-                className={cx(
-                  "group relative animate-fade-up overflow-hidden rounded-2xl border bg-card p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md",
-                  q.count > 0 ? "border-gold/50" : "border-line",
-                )}
-              >
-                {q.count > 0 && <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1 bg-gold" />}
-                <div className="flex items-start justify-between gap-3">
-                  <span className={cx("rounded-xl p-2.5", q.count > 0 ? "bg-gold-50 text-gold-600" : "bg-brand-50 text-brand")} aria-hidden="true">
-                    {q.icon}
-                  </span>
-                  {q.count > 0 ? <Badge tone="warning">Needs action</Badge> : <Badge tone="success">Clear</Badge>}
-                </div>
-                <p className="mt-3 text-3xl font-bold text-ink">{q.count}</p>
-                <p className="text-sm text-muted">{q.label}</p>
-                <p className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-brand">
-                  Open <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" aria-hidden="true" />
-                </p>
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
-
       {/* Charts */}
       <section className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
         <Card>
@@ -310,60 +343,6 @@ export default async function AdminOverviewPage() {
             </div>
           </CardBody>
         </Card>
-      </section>
-
-      {/* Awaiting approval */}
-      <section id="awaiting-approval" className="scroll-mt-20">
-        <Heading
-          icon={<UserCheck className="h-4 w-4" />}
-          title="Awaiting approval"
-          description="Every new account needs an administrator's approval. Listed here once its required checks pass (workers: verified payment + documents; employers: documents; customers: none)."
-        />
-        {awaiting.length === 0 ? (
-          <EmptyState title="No accounts awaiting approval" description="New accounts appear here as soon as they are ready to be approved." />
-        ) : (
-          <Table>
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>Account type</th>
-                <th>Phone</th>
-                <th>Payment</th>
-                <th>Registered</th>
-                <th className="sr-only">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {awaiting.map((u) => (
-                <tr key={u.id}>
-                  <td>
-                    <Link href={`/admin/users/${u.id}`} className="font-medium text-brand hover:underline">{u.fullName}</Link>
-                  </td>
-                  <td>
-                    <div className="flex flex-wrap gap-1">
-                      {u.roles.map((r) => <Badge key={r.role}>{humanize(r.role)}</Badge>)}
-                    </div>
-                  </td>
-                  <td className="whitespace-nowrap">{u.phone}</td>
-                  <td>{u.registrationPayments[0] ? <StatusBadge status={u.registrationPayments[0].status} /> : <span className="text-xs text-muted">No fee</span>}</td>
-                  <td className="whitespace-nowrap">{formatDate(u.createdAt)}</td>
-                  <td>
-                    {can("verifications.review") && u.id !== viewer.id ? (
-                      <ActionButton action={activateUserAction} fields={{ id: u.id }} label="Approve" variant="primary" />
-                    ) : null}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </Table>
-        )}
-        {can("users.view") && (
-          <div className="mt-3">
-            <ButtonLink href="/admin/users?status=PENDING" variant="outline" size="sm">
-              All pending users ({byStatus("PENDING")})
-            </ButtonLink>
-          </div>
-        )}
       </section>
 
       {/* Marketplace + people + activity */}

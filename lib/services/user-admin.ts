@@ -11,7 +11,7 @@ import { STAFF_ROLES, userCan } from "@/lib/domain/permissions";
 import { manualProvider } from "@/lib/payments/providers";
 import { normalizePhone } from "@/lib/phone";
 import { PAYMENT_METHOD_LABELS, type PaymentMethod } from "@/lib/domain/payment-methods";
-import { activateUser, getAccountSnapshot } from "./accounts";
+import { activateUser, getAccountSnapshot, reviewVerification } from "./accounts";
 import { temporaryPassword } from "./staff";
 
 
@@ -198,4 +198,74 @@ export async function deleteUserPermanently(actor: SessionUser, userId: string, 
     },
     { timeout: 60_000 },
   );
+}
+
+// ─── New members: approve or deny in one place ───────────────────────────────
+
+/**
+ * Approves a new worker or employer in one step, doing only what is still missing:
+ *  1. confirms the registration fee if the admin received it (cash in hand or transfer),
+ *  2. approves the identity check: submitted documents, or an ID the admin saw in person,
+ *  3. activates the account.
+ * Every gate is still enforced (no fee or no identity check → refused) and each step is audited.
+ */
+export async function approveMember(
+  actor: SessionUser,
+  userId: string,
+  input: { paymentMethod?: PaymentMethod; idCheckedInPerson?: boolean; note?: string },
+): Promise<{ paymentConfirmed: boolean; identity: "documents" | "in_person" | "already" }> {
+  if (!userCan(actor, "verifications.review")) throw forbidden("You don't have the privilege to approve accounts.");
+  await loadTarget(actor, userId);
+  const { snapshot, payment, verification } = await getAccountSnapshot(userId);
+  if (snapshot.status !== "PENDING") throw conflict("Only accounts waiting for approval can be approved.");
+
+  // Check every requirement first, so a refused approval changes nothing.
+  const feeDue = snapshot.roles.includes("WORKER") && payment && !["VERIFIED", "WAIVED"].includes(payment.status);
+  if (feeDue && !input.paymentMethod) throw new AppError("Choose how the registration fee was paid (cash or transfer) to confirm it.");
+  if (feeDue && !userCan(actor, "payments.review")) throw forbidden("You don't have the privilege to confirm payments.");
+  if (verification?.status !== "APPROVED" && verification?.status !== "SUBMITTED" && !input.idCheckedInPerson) {
+    throw new AppError("Check their identity first: ask them to upload their ID, or tick “I saw their ID in person”.");
+  }
+
+  // 1. Registration fee.
+  let paymentConfirmed = false;
+  if (feeDue && input.paymentMethod) {
+    await recordPaymentReceived(actor, userId, { method: input.paymentMethod, note: input.note });
+    paymentConfirmed = true;
+  }
+
+  // 2. Identity.
+  let identity: "documents" | "in_person" | "already" = "already";
+  if (verification?.status !== "APPROVED") {
+    if (verification?.status === "SUBMITTED" && !input.idCheckedInPerson) {
+      await reviewVerification(actor, verification.id, "approve", input.note);
+      identity = "documents";
+    } else if (input.idCheckedInPerson) {
+      if (verification?.status === "SUBMITTED") await reviewVerification(actor, verification.id, "approve", "Identity also checked in person");
+      else {
+        await db.$transaction(async (tx) => {
+          const sub = await tx.verificationSubmission.create({
+            data: {
+              userId,
+              status: "APPROVED",
+              applicantNote: null,
+              reviewerNote: input.note ? `Checked in person: ${input.note}` : "Identity document checked in person by a Looso administrator",
+              reviewedById: actor.id,
+              reviewedAt: new Date(),
+            },
+          });
+          await audit({ actorId: actor.id, action: "verification.in_person", entityType: "VerificationSubmission", entityId: sub.id, metadata: { userId } }, tx);
+        });
+      }
+      identity = "in_person";
+    } else {
+      throw new AppError("Check their identity first: ask them to upload their ID, or tick “I saw their ID in person”.");
+    }
+  }
+
+  // 3. Activate.
+  const check = canActivate((await getAccountSnapshot(userId)).snapshot);
+  if (!check.ok) throw conflict(check.reason);
+  await activateUser(actor, userId, input.note);
+  return { paymentConfirmed, identity };
 }
