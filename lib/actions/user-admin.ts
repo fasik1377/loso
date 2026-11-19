@@ -15,6 +15,7 @@ import {
   adminUnlock,
   adminUpdateDetails,
   approveMember,
+  confirmIdentity,
   deleteUserPermanently,
   recordPaymentReceived,
 } from "@/lib/services/user-admin";
@@ -153,5 +154,21 @@ export async function denyMemberAction(_: ActionResult | null, form: FormData): 
     revalidatePath("/admin/approvals");
     revalidatePath("/admin");
     return { ok: true, message: "Registration denied. The person was notified with your reason." };
+  });
+}
+
+/** "ID check" step on the New members page: approve uploaded documents or record an in-person check. */
+export async function confirmIdentityAction(_: ActionResult | null, form: FormData): Promise<ActionResult> {
+  return safeAction(async () => {
+    const actor = await assertPermission("verifications.review");
+    const id = userId(form);
+    const how = z.enum(["documents", "in_person"], { message: "Choose how you checked their ID" }).parse(form.get("how"));
+    const note = String(form.get("note") ?? "").trim().slice(0, 500) || undefined;
+    await confirmIdentity(actor, id, { how, note });
+    refresh(id);
+    revalidatePath("/admin/approvals");
+    revalidatePath("/admin");
+    revalidatePath("/admin/verifications");
+    return { ok: true, message: how === "documents" ? "ID documents approved." : "ID check recorded." };
   });
 }

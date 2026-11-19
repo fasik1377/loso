@@ -213,7 +213,7 @@ export async function approveMember(
   actor: SessionUser,
   userId: string,
   input: { paymentMethod?: PaymentMethod; idCheckedInPerson?: boolean; note?: string },
-): Promise<{ paymentConfirmed: boolean; identity: "documents" | "in_person" | "already" }> {
+): Promise<{ paymentConfirmed: boolean; identity: IdentityOutcome }> {
   if (!userCan(actor, "verifications.review")) throw forbidden("You don't have the privilege to approve accounts.");
   await loadTarget(actor, userId);
   const { snapshot, payment, verification } = await getAccountSnapshot(userId);
@@ -235,37 +235,63 @@ export async function approveMember(
   }
 
   // 2. Identity.
-  let identity: "documents" | "in_person" | "already" = "already";
-  if (verification?.status !== "APPROVED") {
-    if (verification?.status === "SUBMITTED" && !input.idCheckedInPerson) {
-      await reviewVerification(actor, verification.id, "approve", input.note);
-      identity = "documents";
-    } else if (input.idCheckedInPerson) {
-      if (verification?.status === "SUBMITTED") await reviewVerification(actor, verification.id, "approve", "Identity also checked in person");
-      else {
-        await db.$transaction(async (tx) => {
-          const sub = await tx.verificationSubmission.create({
-            data: {
-              userId,
-              status: "APPROVED",
-              applicantNote: null,
-              reviewerNote: input.note ? `Checked in person: ${input.note}` : "Identity document checked in person by a Looso administrator",
-              reviewedById: actor.id,
-              reviewedAt: new Date(),
-            },
-          });
-          await audit({ actorId: actor.id, action: "verification.in_person", entityType: "VerificationSubmission", entityId: sub.id, metadata: { userId } }, tx);
-        });
-      }
-      identity = "in_person";
-    } else {
-      throw new AppError("Check their identity first: ask them to upload their ID, or tick “I saw their ID in person”.");
-    }
-  }
+  const identity: IdentityOutcome =
+    verification?.status === "APPROVED" ? "already" : await applyIdentityCheck(actor, userId, verification, input.idCheckedInPerson ? "in_person" : "documents", input.note);
 
   // 3. Activate.
   const check = canActivate((await getAccountSnapshot(userId)).snapshot);
   if (!check.ok) throw conflict(check.reason);
   await activateUser(actor, userId, input.note);
   return { paymentConfirmed, identity };
+}
+
+type IdentityOutcome = "documents" | "in_person" | "already";
+
+async function applyIdentityCheck(
+  actor: SessionUser,
+  userId: string,
+  verification: Awaited<ReturnType<typeof getAccountSnapshot>>["verification"],
+  how: "documents" | "in_person",
+  note?: string,
+): Promise<IdentityOutcome> {
+  if (how === "documents") {
+    if (verification?.status !== "SUBMITTED") throw new AppError("They have not uploaded ID documents. Tick “I saw their ID in person” instead.");
+    await reviewVerification(actor, verification.id, "approve", note);
+    return "documents";
+  }
+  if (verification?.status === "SUBMITTED") {
+    await reviewVerification(actor, verification.id, "approve", note ? `Checked in person: ${note}` : "Identity also checked in person");
+  } else {
+    await db.$transaction(async (tx) => {
+      const sub = await tx.verificationSubmission.create({
+        data: {
+          userId,
+          status: "APPROVED",
+          applicantNote: null,
+          reviewerNote: note ? `Checked in person: ${note}` : "Identity document checked in person by a Looso administrator",
+          reviewedById: actor.id,
+          reviewedAt: new Date(),
+        },
+      });
+      await audit({ actorId: actor.id, action: "verification.in_person", entityType: "VerificationSubmission", entityId: sub.id, metadata: { userId } }, tx);
+    });
+  }
+  return "in_person";
+}
+
+/**
+ * The "ID check" step on the New members page, on its own: approve their uploaded documents,
+ * or record that an admin saw their ID in person. Does not activate the account.
+ */
+export async function confirmIdentity(
+  actor: SessionUser,
+  userId: string,
+  input: { how: "documents" | "in_person"; note?: string },
+): Promise<IdentityOutcome> {
+  if (!userCan(actor, "verifications.review")) throw forbidden("You don't have the privilege to check identities.");
+  await loadTarget(actor, userId);
+  const { snapshot, verification } = await getAccountSnapshot(userId);
+  if (snapshot.status !== "PENDING") throw conflict("Only accounts waiting for approval can be checked here.");
+  if (verification?.status === "APPROVED") throw conflict("Their identity is already approved.");
+  return applyIdentityCheck(actor, userId, verification, input.how, input.note);
 }

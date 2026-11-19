@@ -284,6 +284,18 @@ describe.skipIf(!enabled)("workflows (database)", async () => {
     expect(await db.auditLog.count({ where: { actorId: admin.id, action: { in: ["payment.record_received", "verification.in_person", "user.activate"] }, OR: [{ entityId: w3 }, { metadata: { equals: { userId: w3 } } }, { entityId: snap.payment!.id }] } })).toBeGreaterThanOrEqual(2);
     await expect(ua.approveMember(admin, w3, {})).rejects.toThrow(/waiting for approval/);
 
+    // Step by step on the New members page: 1. Fee, 2. ID check, 3. Approve.
+    const w4 = await register("WORKER");
+    await expect(ua.confirmIdentity(admin, w4, { how: "documents" })).rejects.toThrow(/not uploaded/);
+    await ua.recordPaymentReceived(admin, w4, { method: "cash_office" });
+    expect(await ua.confirmIdentity(admin, w4, { how: "in_person", note: "Saw the ID card" })).toBe("in_person");
+    snap = await accounts.getAccountSnapshot(w4);
+    expect(snap.verification?.status).toBe("APPROVED");
+    expect(snap.user.status).toBe("PENDING"); // the ID step alone does not approve the account
+    await expect(ua.confirmIdentity(admin, w4, { how: "in_person" })).rejects.toThrow(/already approved/);
+    expect(await ua.approveMember(admin, w4, {})).toEqual({ paymentConfirmed: false, identity: "already" });
+    expect((await accounts.getAccountSnapshot(w4)).user.status).toBe("ACTIVE");
+
     // Password reset by an admin: temporary password, must change it, signed out everywhere.
     await db.session.create({ data: { tokenHash: `ua-${run}-${w2}`, userId: w2, expiresAt: new Date(Date.now() + 3_600_000) } });
     const temp = await ua.adminResetPassword(admin, w2);

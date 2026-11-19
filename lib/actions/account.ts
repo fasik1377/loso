@@ -6,7 +6,7 @@ import { AppError, type ActionResult } from "@/lib/errors";
 import { assertUser } from "@/lib/auth/guards";
 import { rateLimit } from "@/lib/rate-limit";
 import { submitManualPayment, submitVerification } from "@/lib/services/accounts";
-import { formFile, saveUpload } from "@/lib/services/files";
+import { formFile, formFiles, saveUpload } from "@/lib/services/files";
 import { manualPaymentSchema } from "@/lib/validation/schemas";
 import { db } from "@/lib/db";
 import type { DocumentKind } from "@/lib/generated/prisma";
@@ -70,5 +70,46 @@ export async function submitCompanyVerificationAction(_: ActionResult | null, fo
     revalidatePath("/employer/company");
     revalidatePath("/account-status");
     return { ok: true, message: "Company documents submitted for review." };
+  });
+}
+
+const MAX_WORK_PHOTOS = 12;
+const MAX_PER_UPLOAD = 6;
+
+/**
+ * Optional during sign-up (Step 3): workers can add photos of their work or skills. They are saved
+ * to the worker portfolio, so the reviewer sees them now and customers see them once approved.
+ */
+export async function addWorkPhotosAction(_: ActionResult | null, form: FormData): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await assertUser();
+    if (!user.roles.includes("WORKER") || !["PENDING", "ACTIVE"].includes(user.status)) throw new AppError("Only worker accounts can add work photos.");
+    await rateLimit(`workphotos:${user.id}`, 20, 60 * 60);
+    const files = formFiles(form, "photos");
+    if (files.length === 0) return { ok: false, error: "Choose at least one photo.", fieldErrors: { photos: ["Required"] } };
+    if (files.length > MAX_PER_UPLOAD) return { ok: false, error: `Choose up to ${MAX_PER_UPLOAD} photos at a time.`, fieldErrors: { photos: ["Too many"] } };
+    const wp = await db.workerProfile.findUnique({ where: { userId: user.id }, select: { id: true } });
+    if (!wp) throw new AppError("Your worker profile was not found. Please contact support.");
+    const existing = await db.portfolioItem.count({ where: { workerId: wp.id } });
+    if (existing + files.length > MAX_WORK_PHOTOS) throw new AppError(`You can have up to ${MAX_WORK_PHOTOS} work photos (you have ${existing}).`);
+    const caption = String(form.get("caption") ?? "").trim().slice(0, 100);
+    for (const file of files) {
+      const fileId = await saveUpload(file, "PORTFOLIO", user.id);
+      await db.portfolioItem.create({ data: { workerId: wp.id, title: caption || "Work photo", fileId } });
+    }
+    revalidatePath("/account-status");
+    revalidatePath("/dashboard/profile");
+    return { ok: true, message: files.length === 1 ? "Photo added." : `${files.length} photos added.` };
+  });
+}
+
+export async function removeWorkPhotoAction(_: ActionResult | null, form: FormData): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await assertUser();
+    const res = await db.portfolioItem.deleteMany({ where: { id: String(form.get("id") ?? ""), worker: { userId: user.id } } });
+    if (!res.count) throw new AppError("That photo was not found.");
+    revalidatePath("/account-status");
+    revalidatePath("/dashboard/profile");
+    return { ok: true, message: "Photo removed." };
   });
 }

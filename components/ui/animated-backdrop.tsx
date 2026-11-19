@@ -18,7 +18,7 @@ const SPARKS = [
 ];
 
 /**
- * Soft, slow, purely decorative motion layer: drifting aurora light, a gently panning grid,
+ * Soft, slow, purely decorative motion layer: drifting aurora light,
  * rising sparks and (on dark surfaces) an occasional light beam. Pure CSS; hidden from
  * assistive tech; frozen for visitors who prefer reduced motion (global rule in globals.css).
  * Place inside a `relative overflow-hidden` container, before the content.
@@ -63,22 +63,6 @@ export function AnimatedBackdrop({
         )}
         style={{ animation: "aurora-c 30s ease-in-out infinite" }}
       />
-
-      {/* Panning grid, faded towards the edges */}
-      {
-        <div
-          className="absolute inset-0"
-          style={{
-            backgroundImage: `linear-gradient(${dark ? "rgb(255 255 255 / 0.05)" : "rgb(20 43 74 / 0.05)"} 1px, transparent 1px), linear-gradient(90deg, ${dark ? "rgb(255 255 255 / 0.05)" : "rgb(20 43 74 / 0.05)"} 1px, transparent 1px)`,
-            backgroundSize: "56px 56px",
-            maskImage:
-              "radial-gradient(ellipse 70% 60% at 50% 40%, black 30%, transparent 75%)",
-            WebkitMaskImage:
-              "radial-gradient(ellipse 70% 60% at 50% 40%, black 30%, transparent 75%)",
-            animation: "grid-pan 14s linear infinite",
-          }}
-        />
-      }
 
       {/* Light beam sweeping across (dark surfaces only) */}
       {dark && (

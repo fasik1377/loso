@@ -299,9 +299,6 @@
   0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
   50% { transform: translate3d(14%, -18%, 0) rotate(40deg); }
 }
-@keyframes grid-pan {
-  to { background-position: 56px 56px; }
-}
 @keyframes spark-rise {
   0% { transform: translate3d(0, 0, 0) scale(0.5); opacity: 0; }
   12% { opacity: 1; }
@@ -390,32 +387,3 @@ body {
   }
 }
 
-/*
- * Tilet: the woven border motif of traditional Ethiopian cloth (habesha kemis / netela).
- * A row of diamonds framed by two thin lines. Colour via `color` (defaults to gold).
- */
-.tilet {
-  --tilet: currentColor;
-  position: relative;
-  height: 14px;
-  color: var(--color-gold);
-  background:
-    linear-gradient(135deg, var(--tilet) 25%, transparent 25%) -4px 3px / 8px 8px repeat-x,
-    linear-gradient(225deg, var(--tilet) 25%, transparent 25%) -4px 3px / 8px 8px repeat-x,
-    linear-gradient(315deg, var(--tilet) 25%, transparent 25%) 0 3px / 8px 8px repeat-x,
-    linear-gradient(45deg, var(--tilet) 25%, transparent 25%) 0 3px / 8px 8px repeat-x;
-}
-.tilet::before,
-.tilet::after {
-  content: "";
-  position: absolute;
-  inset-inline: 0;
-  height: 1.5px;
-  background: var(--tilet);
-}
-.tilet::before {
-  top: 0;
-}
-.tilet::after {
-  bottom: 0;
-}

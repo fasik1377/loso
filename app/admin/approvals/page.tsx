@@ -1,26 +1,21 @@
 import type { Metadata } from "next";
-import type { ReactNode } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
-import { Banknote, CheckCircle2, Circle, IdCard, PartyPopper, Phone, Search, UserCheck, UserX } from "lucide-react";
+import { CheckCircle2, PartyPopper, Phone, Search, UserCheck } from "lucide-react";
 import { requirePermissionPage } from "@/lib/auth/guards";
 import { db } from "@/lib/db";
 import type { Prisma } from "@/lib/generated/prisma";
 import { userCan } from "@/lib/domain/permissions";
-import { PAYMENT_METHODS, PAYMENT_METHOD_LABELS, paymentMethodLabel } from "@/lib/domain/payment-methods";
+import { paymentMethodLabel } from "@/lib/domain/payment-methods";
 import { fileUrl } from "@/lib/services/files";
 import { formatMoney } from "@/lib/money";
 import { formatPhone } from "@/lib/phone";
 import { humanize, timeAgo } from "@/lib/format";
 import { str } from "@/lib/search-params";
-import { approveMemberAction, denyMemberAction } from "@/lib/actions/user-admin";
-import { ActionForm, SubmitButton } from "@/components/ui/form";
-import { Badge, Card, CardBody, EmptyState, cx } from "@/components/ui/primitives";
-import { FileLink, adminInput } from "@/components/admin/action-forms";
+import { Badge, Card, CardBody, EmptyState } from "@/components/ui/primitives";
+import { MemberSteps, type StepState } from "@/components/admin/member-steps";
 
 export const metadata: Metadata = { title: "New members" };
-
-type StepState = "done" | "todo" | "waiting";
 
 /** One clear place to approve or deny new workers and employers. */
 export default async function ApprovalsPage({ searchParams }: PageProps<"/admin/approvals">) {
@@ -47,6 +42,7 @@ export default async function ApprovalsPage({ searchParams }: PageProps<"/admin/
         roles: { select: { role: true } },
         profile: { select: { nationalIdSubmittedAt: true } },
         ownedCompanies: { select: { name: true }, take: 1 },
+        workerProfile: { select: { portfolio: { select: { id: true, title: true, fileId: true }, orderBy: { createdAt: "desc" }, take: 8 } } },
         registrationPayments: {
           select: { status: true, amountMinor: true, currency: true, transactions: { where: { status: "SUBMITTED" }, orderBy: { createdAt: "desc" }, take: 1, select: { method: true, createdAt: true } } },
         },
@@ -142,73 +138,43 @@ export default async function ApprovalsPage({ searchParams }: PageProps<"/admin/
                     </div>
                   </div>
 
-                  {/* Progress */}
-                  <ol className="grid grid-cols-3 gap-2 text-xs">
-                    <Step state={isWorker ? fee : "done"} icon={<Banknote className="h-4 w-4" />} title="Fee">
-                      {!isWorker || !pay ? "No fee" : feePaid ? `${formatMoney(pay.amountMinor, pay.currency)} paid` : reported ? `Says paid: ${paymentMethodLabel(reported.method)}` : `${formatMoney(pay.amountMinor, pay.currency)} not confirmed`}
-                    </Step>
-                    <Step state={id} icon={<IdCard className="h-4 w-4" />} title="ID check">
-                      {idApproved ? "Approved" : docsWaiting ? `${v!.documents.length} document(s) to look at` : m.profile?.nationalIdSubmittedAt ? "ID number saved, no photos" : "Nothing uploaded"}
-                    </Step>
-                    <Step state="todo" icon={<UserCheck className="h-4 w-4" />} title="Approve">Your decision</Step>
-                  </ol>
-
-                  {docsWaiting && v && (
-                    <div className="flex flex-wrap gap-3 rounded-xl bg-canvas px-3 py-2 text-sm">
-                      <span className="text-muted">Their documents:</span>
-                      {v.documents.map((d) => <FileLink key={d.id} href={fileUrl(d.fileId)}>{humanize(d.kind)}</FileLink>)}
+                  {(m.workerProfile?.portfolio.length ?? 0) > 0 && (
+                    <div>
+                      <p className="mb-1.5 text-xs font-medium text-muted">Photos of their work</p>
+                      <ul className="flex gap-2 overflow-x-auto pb-1">
+                        {m.workerProfile!.portfolio.map((p) => (
+                          <li key={p.id} className="shrink-0">
+                            <a href={fileUrl(p.fileId) ?? "#"} target="_blank" rel="noopener noreferrer" title={p.title}>
+                              {/* eslint-disable-next-line @next/next/no-img-element -- authorized file route */}
+                              <img src={fileUrl(p.fileId)!} alt={p.title} className="h-16 w-16 rounded-lg border border-line object-cover transition-transform hover:scale-105" loading="lazy" />
+                            </a>
+                          </li>
+                        ))}
+                      </ul>
                     </div>
                   )}
 
                   {self ? (
                     <p className="text-sm text-muted">This is your own account.</p>
                   ) : (
-                    <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
-                      {/* Approve */}
-                      <ActionForm action={approveMemberAction} className="space-y-3 rounded-2xl border border-teal/40 bg-teal-50/40 p-4">
-                        <input type="hidden" name="id" value={m.id} />
-                        {!feePaid && pay && (
-                          canConfirmPay ? (
-                            <label className="block text-sm">
-                              <span className="mb-1 block font-medium text-ink">
-                                They paid {formatMoney(pay.amountMinor, pay.currency)} by…
-                              </span>
-                              <select name="method" required defaultValue={PAYMENT_METHODS.find((x) => x === reported?.method) ?? ""} className={adminInput}>
-                                <option value="" disabled>Choose…</option>
-                                {PAYMENT_METHODS.map((x) => <option key={x} value={x}>{PAYMENT_METHOD_LABELS[x]}</option>)}
-                              </select>
-                            </label>
-                          ) : (
-                            <p className="text-sm text-muted">The fee must be confirmed by an admin who handles payments.</p>
-                          )
-                        )}
-                        {!idApproved && (
-                          <label className="flex items-start gap-2 text-sm text-ink">
-                            <input type="checkbox" name="idInPerson" value="1" required={!docsWaiting} className="mt-0.5 h-4 w-4 accent-brand" />
-                            <span>
-                              I saw their National ID (or passport) in person
-                              {docsWaiting && <span className="block text-xs text-muted">Not needed if their uploaded documents look right; approving also approves them.</span>}
-                            </span>
-                          </label>
-                        )}
-                        <input name="note" maxLength={500} placeholder="Note (optional)" className={adminInput} aria-label="Note (optional)" />
-                        <SubmitButton variant="primary" pendingText="Approving…" className="w-full">
-                          <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> Approve {m.fullName.split(" ")[0]}
-                        </SubmitButton>
-                      </ActionForm>
-
-                      {/* Deny */}
-                      <details className="group self-start rounded-2xl border border-line p-3 sm:w-44">
-                        <summary className="flex cursor-pointer list-none items-center justify-center gap-1.5 text-sm font-semibold text-danger [&::-webkit-details-marker]:hidden">
-                          <UserX className="h-4 w-4" aria-hidden="true" /> Deny…
-                        </summary>
-                        <ActionForm action={denyMemberAction} className="mt-3 space-y-2">
-                          <input type="hidden" name="id" value={m.id} />
-                          <textarea name="note" required minLength={3} maxLength={1000} rows={3} placeholder="Reason (they will see it)" className={adminInput} aria-label="Reason for denying" />
-                          <SubmitButton variant="danger" size="sm" pendingText="Saving…" className="w-full">Deny</SubmitButton>
-                        </ActionForm>
-                      </details>
-                    </div>
+                    <MemberSteps
+                      userId={m.id}
+                      firstName={m.fullName.split(" ")[0]}
+                      fee={{
+                        state: isWorker ? fee : "done",
+                        summary: !isWorker || !pay ? "No fee" : feePaid ? `${formatMoney(pay.amountMinor, pay.currency)} paid` : reported ? `Says paid: ${paymentMethodLabel(reported.method)}` : `${formatMoney(pay.amountMinor, pay.currency)} not confirmed`,
+                        due: isWorker && !!pay,
+                        amount: pay ? formatMoney(pay.amountMinor, pay.currency) : null,
+                        reportedMethod: reported?.method ?? null,
+                        canConfirm: canConfirmPay,
+                      }}
+                      identity={{
+                        state: id,
+                        summary: idApproved ? "Approved" : docsWaiting ? `${v!.documents.length} document(s) to look at` : m.profile?.nationalIdSubmittedAt ? "ID number saved, no photos" : "Nothing uploaded",
+                        docsWaiting,
+                        docs: docsWaiting && v ? v.documents.map((d) => ({ id: d.id, label: humanize(d.kind), href: fileUrl(d.fileId) })) : [],
+                      }}
+                    />
                   )}
                 </CardBody>
               </Card>
@@ -234,22 +200,5 @@ export default async function ApprovalsPage({ searchParams }: PageProps<"/admin/
         </section>
       )}
     </div>
-  );
-}
-
-function Step({ state, icon, title, children }: { state: StepState; icon: ReactNode; title: string; children: ReactNode }) {
-  return (
-    <li
-      className={cx(
-        "rounded-xl border p-2.5",
-        state === "done" ? "border-success/40 bg-success/5" : state === "waiting" ? "border-gold/60 bg-gold-50" : "border-line bg-card",
-      )}
-    >
-      <p className={cx("flex items-center gap-1 font-semibold", state === "done" ? "text-success" : state === "waiting" ? "text-gold-600" : "text-ink")}>
-        {state === "done" ? <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> : state === "waiting" ? <span aria-hidden="true">{icon}</span> : <Circle className="h-4 w-4 text-muted" aria-hidden="true" />}
-        {title}
-      </p>
-      <p className="mt-0.5 leading-snug text-muted">{children}</p>
-    </li>
   );
 }

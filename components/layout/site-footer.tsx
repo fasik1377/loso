@@ -168,7 +168,7 @@ export function SiteFooter() {
   return (
     <footer className="relative mt-auto overflow-hidden bg-brand-deep text-white">
       <AnimatedBackdrop sparks={false} />
-      <div aria-hidden="true" className="tilet relative opacity-70" />
+      <div aria-hidden="true" className="relative h-px bg-gradient-to-r from-transparent via-gold/60 to-transparent" />
       <div className="relative">
         <Suspense fallback={<div className="h-[40rem]" />}>
           <FooterContent />

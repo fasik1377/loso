@@ -3,7 +3,7 @@ import { Suspense, type ReactNode } from "react";
 import { connection } from "next/server";
 import { SitePageSkeleton } from "@/components/layout/site-page-skeleton";
 import Link from "next/link";
-import { CheckCircle2, Circle, CircleDot, XCircle } from "lucide-react";
+import { CheckCircle2, Circle, CircleDot, ImagePlus, XCircle } from "lucide-react";
 import { requireUserPage } from "@/lib/auth/guards";
 import { getAccountSnapshot } from "@/lib/services/accounts";
 import { getSettings } from "@/lib/settings";
@@ -15,6 +15,9 @@ import { Alert, Badge, ButtonLink, Card, CardBody } from "@/components/ui/primit
 import { StatusBadge } from "@/components/ui/status";
 import { PaymentForm } from "./payment-form";
 import { VerificationForm } from "./verification-form";
+import { RemoveWorkPhotoButton, WorkPhotosForm } from "./work-photos-form";
+import { db } from "@/lib/db";
+import { fileUrl } from "@/lib/services/files";
 import { CompanyVerificationForm } from "@/app/employer/company/forms";
 
 export const metadata: Metadata = { title: "Account status" };
@@ -27,6 +30,10 @@ async function AccountStatusPageContent() {
   const needsFee = requiresRegistrationFee(snapshot.roles);
   const needsDocs = requiresVerification(snapshot.roles);
   const isEmployer = snapshot.roles.includes("EMPLOYER");
+  const isWorker = snapshot.roles.includes("WORKER");
+  const workPhotos = isWorker
+    ? await db.portfolioItem.findMany({ where: { worker: { userId: user.id } }, orderBy: { createdAt: "desc" }, select: { id: true, title: true, fileId: true } })
+    : [];
   const paymentDone = payment?.status === "VERIFIED" || payment?.status === "WAIVED";
   const latestTxn = payment?.transactions[0];
   const toneMap = { neutral: "neutral", warning: "warning", success: "success", danger: "danger" } as const;
@@ -126,6 +133,34 @@ async function AccountStatusPageContent() {
                   ) : (
                     <VerificationForm />
                   ))}
+                {isWorker && (
+                  <section aria-labelledby="work-photos-title" className="space-y-3 border-t border-line pt-4">
+                    <div>
+                      <h3 id="work-photos-title" className="flex items-center gap-2 font-medium text-ink">
+                        <ImagePlus className="h-4 w-4 text-brand" aria-hidden="true" /> Photos of your work or skills
+                        <span className="rounded-full bg-canvas px-2 py-0.5 text-xs font-normal text-muted">Optional</span>
+                      </h3>
+                      <p className="mt-1 text-muted">
+                        Show jobs you have done (for example furniture you made, a wall you painted, hair you styled). They help the reviewer and appear on your public profile once you are approved. You can skip this and add them later.
+                      </p>
+                    </div>
+                    {workPhotos.length > 0 && (
+                      <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                        {workPhotos.map((p) => (
+                          <li key={p.id} className="space-y-1">
+                            {/* eslint-disable-next-line @next/next/no-img-element -- authorized file route */}
+                            <img src={fileUrl(p.fileId)!} alt={p.title} className="aspect-square w-full rounded-lg border border-line object-cover" loading="lazy" />
+                            <div className="flex items-center justify-between gap-1 text-xs text-muted">
+                              <span className="truncate">{p.title}</span>
+                              <RemoveWorkPhotoButton id={p.id} title={p.title} />
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    <WorkPhotosForm remaining={12 - workPhotos.length} />
+                  </section>
+                )}
               </div>
             </Step>
           )}

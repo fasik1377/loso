@@ -4,10 +4,10 @@ import logoAmber from "@/public/images/brand/logo-amber.png";
 import logoNavy from "@/public/images/brand/logo-navy.png";
 
 const SIZES = {
-  sm: "h-9", // dashboard bar
-  md: "h-11 sm:h-12", // site header
-  lg: "h-14", // footer
-  xl: "h-20 sm:h-24", // sign-in page
+  sm: "h-12", // dashboard bar (64px tall)
+  md: "h-12 sm:h-14", // site header (72px tall)
+  lg: "h-20", // footer, mobile sign-in
+  xl: "h-28 xl:h-32", // sign-in brand panel
 } as const;
 
 /**
