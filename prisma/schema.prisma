@@ -43,66 +43,66 @@ enum ContactVisibility {
 }
 
 model User {
-  id             String        @id @default(cuid()) @map("_id")
-  fullName       String
-  phone          String        @unique // E.164
-  email          String? // unique per user, enforced in application code
+  id                    String        @id @default(cuid()) @map("_id")
+  fullName              String
+  phone                 String        @unique // E.164
+  email                 String? // unique per user, enforced in application code
   /// Optional sign-in name (lowercase, starts with a letter); unique, enforced in application code.
-  username       String?
-  passwordHash   String
-  status         AccountStatus @default(PENDING)
-  statusReason   String?
-  locale         String        @default("en")
-  activatedAt    DateTime?
-  activatedById  String?
-  lastLoginAt    DateTime?
-  failedLogins   Int           @default(0)
-  lockedUntil    DateTime?
-  deletionRequestedAt DateTime?
+  username              String?
+  passwordHash          String
+  status                AccountStatus @default(PENDING)
+  statusReason          String?
+  locale                String        @default("en")
+  activatedAt           DateTime?
+  activatedById         String?
+  lastLoginAt           DateTime?
+  failedLogins          Int           @default(0)
+  lockedUntil           DateTime?
+  deletionRequestedAt   DateTime?
   /// Seeded sample data; always labelled "Demo" in the UI and never shown as verified.
-  isDemo         Boolean       @default(false)
+  isDemo                Boolean       @default(false)
   /// Staff only: explicit privileges chosen by the super admin (used when permissionsCustomized is true).
-  staffPermissions      String[] @default([])
-  permissionsCustomized Boolean? @default(false)
+  staffPermissions      String[]      @default([])
+  permissionsCustomized Boolean?      @default(false)
   /// Set for accounts created with a temporary password; cleared when the user picks their own.
-  mustChangePassword    Boolean? @default(false)
-  createdAt      DateTime      @default(now())
-  updatedAt      DateTime      @updatedAt
+  mustChangePassword    Boolean?      @default(false)
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
 
-  activatedBy          User?                  @relation("ActivatedBy", fields: [activatedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  activatedUsers       User[]                 @relation("ActivatedBy")
-  roles                UserRole[]
-  sessions             Session[]
-  resetTokens          PasswordResetToken[]
-  profile              UserProfile?
-  workerProfile        WorkerProfile?
-  employerProfile      EmployerProfile?
-  ownedCompanies       Company[]              @relation("CompanyOwner")
-  companyMemberships   CompanyMember[]
-  files                StoredFile[]
-  documents            ProfileDocument[]
-  resumes              Resume[]
-  applications         JobApplication[]
-  postedJobs           Job[]                  @relation("JobPostedBy")
-  customerRequests     ServiceRequest[]       @relation("CustomerRequests")
-  workerRequests       ServiceRequest[]       @relation("WorkerRequests")
-  reviewsWritten       Review[]               @relation("ReviewAuthor")
-  reviewsReceived      Review[]               @relation("ReviewSubject")
-  companyReviews       CompanyReview[]
-  conversations        ConversationParticipant[]
-  messages             Message[]
-  notifications        Notification[]
-  notificationPrefs    NotificationPreference[]
-  registrationPayments RegistrationPayment[]  @relation("PaymentPayer")
-  reviewedPayments     RegistrationPayment[]  @relation("PaymentReviewer")
-  transactions         PaymentTransaction[]
-  verifications        VerificationSubmission[] @relation("VerificationSubject")
-  reviewedVerifications VerificationSubmission[] @relation("VerificationReviewer")
-  advertisements       Advertisement[]        @relation("AdOwner")
-  reportsFiled         Report[]               @relation("ReportReporter")
-  reportsResolved      Report[]               @relation("ReportResolver")
-  auditLogs            AuditLog[]
-  applicationEvents    ApplicationEvent[]
+  activatedBy           User?                     @relation("ActivatedBy", fields: [activatedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  activatedUsers        User[]                    @relation("ActivatedBy")
+  roles                 UserRole[]
+  sessions              Session[]
+  resetTokens           PasswordResetToken[]
+  profile               UserProfile?
+  workerProfile         WorkerProfile?
+  employerProfile       EmployerProfile?
+  ownedCompanies        Company[]                 @relation("CompanyOwner")
+  companyMemberships    CompanyMember[]
+  files                 StoredFile[]
+  documents             ProfileDocument[]
+  resumes               Resume[]
+  applications          JobApplication[]
+  postedJobs            Job[]                     @relation("JobPostedBy")
+  customerRequests      ServiceRequest[]          @relation("CustomerRequests")
+  workerRequests        ServiceRequest[]          @relation("WorkerRequests")
+  reviewsWritten        Review[]                  @relation("ReviewAuthor")
+  reviewsReceived       Review[]                  @relation("ReviewSubject")
+  companyReviews        CompanyReview[]
+  conversations         ConversationParticipant[]
+  messages              Message[]
+  notifications         Notification[]
+  notificationPrefs     NotificationPreference[]
+  registrationPayments  RegistrationPayment[]     @relation("PaymentPayer")
+  reviewedPayments      RegistrationPayment[]     @relation("PaymentReviewer")
+  transactions          PaymentTransaction[]
+  verifications         VerificationSubmission[]  @relation("VerificationSubject")
+  reviewedVerifications VerificationSubmission[]  @relation("VerificationReviewer")
+  advertisements        Advertisement[]           @relation("AdOwner")
+  reportsFiled          Report[]                  @relation("ReportReporter")
+  reportsResolved       Report[]                  @relation("ReportResolver")
+  auditLogs             AuditLog[]
+  applicationEvents     ApplicationEvent[]
 
   @@index([status])
   @@index([createdAt])
@@ -110,11 +110,11 @@ model User {
 }
 
 model UserRole {
-  id        String   @id @default(cuid()) @map("_id")
-  userId    String
-  role      Role
+  id          String   @id @default(cuid()) @map("_id")
+  userId      String
+  role        Role
   grantedById String?
-  createdAt DateTime @default(now())
+  createdAt   DateTime @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -263,14 +263,14 @@ model StoredFile {
 
   owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
 
-  avatarFor        UserProfile[]
-  portfolioItems   PortfolioItem[]
-  resumes          Resume[]
+  avatarFor          UserProfile[]
+  portfolioItems     PortfolioItem[]
+  resumes            Resume[]
   serviceAttachments ServiceRequestAttachment[]
-  verificationDocs VerificationDocument[]
-  companyLogos     Company[]
-  ads              Advertisement[]
-  transactions     PaymentTransaction[]
+  verificationDocs   VerificationDocument[]
+  companyLogos       Company[]
+  ads                Advertisement[]
+  transactions       PaymentTransaction[]
 
   @@index([ownerId, purpose])
 }
@@ -337,14 +337,14 @@ enum LeadStatus {
 }
 
 model UserProfile {
-  id                String            @id @default(cuid()) @map("_id")
-  userId            String            @unique
-  bio               String?
-  avatarFileId      String?
-  locationId        String?
-  languages         String[]          @default([])
-  phoneVisibility   ContactVisibility @default(CONNECTIONS)
-  emailVisibility   ContactVisibility @default(HIDDEN)
+  id                    String            @id @default(cuid()) @map("_id")
+  userId                String            @unique
+  bio                   String?
+  avatarFileId          String?
+  locationId            String?
+  languages             String[]          @default([])
+  phoneVisibility       ContactVisibility @default(CONNECTIONS)
+  emailVisibility       ContactVisibility @default(HIDDEN)
   /// National ID — required before a profile can be built. The number is AES-256-GCM encrypted;
   /// only the last 4 characters are stored in clear, and an HMAC detects one ID on two accounts.
   nationalIdType        NationalIdType?
@@ -354,7 +354,7 @@ model UserProfile {
   nationalIdFrontFileId String?
   nationalIdBackFileId  String?
   nationalIdSubmittedAt DateTime?
-  updatedAt         DateTime          @updatedAt
+  updatedAt             DateTime          @updatedAt
 
   user     User        @relation(fields: [userId], references: [id], onDelete: Cascade)
   avatar   StoredFile? @relation(fields: [avatarFileId], references: [id], onDelete: SetNull)
@@ -377,35 +377,35 @@ enum PricingMethod {
 }
 
 model WorkerProfile {
-  id                  String        @id @default(cuid()) @map("_id")
-  userId              String        @unique
-  headline            String?
-  seeksJobs           Boolean       @default(true)
-  offersServices      Boolean       @default(false)
-  yearsExperience     Int?
-  experienceSummary   String?
-  qualifications      String?
-  availability        Availability  @default(AVAILABLE)
-  availabilityNote    String?
-  pricingMethod       PricingMethod @default(NEGOTIABLE)
-  priceMinMinor       Int?
-  priceMaxMinor       Int?
-  currency            String        @default("ETB")
+  id                String        @id @default(cuid()) @map("_id")
+  userId            String        @unique
+  headline          String?
+  seeksJobs         Boolean       @default(true)
+  offersServices    Boolean       @default(false)
+  yearsExperience   Int?
+  experienceSummary String?
+  qualifications    String?
+  availability      Availability  @default(AVAILABLE)
+  availabilityNote  String?
+  pricingMethod     PricingMethod @default(NEGOTIABLE)
+  priceMinMinor     Int?
+  priceMaxMinor     Int?
+  currency          String        @default("ETB")
   // Denormalized aggregates; recomputed server-side from valid reviews / completed requests only.
-  ratingAverage       Float?
-  ratingCount         Int           @default(0)
-  completedCount      Int           @default(0)
+  ratingAverage     Float?
+  ratingCount       Int           @default(0)
+  completedCount    Int           @default(0)
   /// Ranking score (0..100) used to surface the best workers; see lib/domain/ranking.ts.
-  rankScore           Float?        @default(0)
+  rankScore         Float?        @default(0)
   /// Live location, only while the worker shares it (from the browser, with permission).
-  shareLocation       Boolean?      @default(false)
-  latitude            Float?
-  longitude           Float?
-  locationAccuracyM   Float?
-  locationUpdatedAt   DateTime?
-  recommendCount      Int?          @default(0)
-  createdAt           DateTime      @default(now())
-  updatedAt           DateTime      @updatedAt
+  shareLocation     Boolean?      @default(false)
+  latitude          Float?
+  longitude         Float?
+  locationAccuracyM Float?
+  locationUpdatedAt DateTime?
+  recommendCount    Int?          @default(0)
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
 
   user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   skills    WorkerSkill[]
@@ -419,7 +419,7 @@ model WorkerProfile {
 }
 
 model WorkerSkill {
-  id String @id @default(cuid()) @map("_id")
+  id       String @id @default(cuid()) @map("_id")
   workerId String
   skillId  String
 
@@ -451,7 +451,7 @@ model WorkerService {
 }
 
 model ServiceArea {
-  id String @id @default(cuid()) @map("_id")
+  id         String @id @default(cuid()) @map("_id")
   workerId   String
   locationId String
 
@@ -482,11 +482,11 @@ enum EmployerType {
 }
 
 model EmployerProfile {
-  id           String       @id @default(cuid()) @map("_id")
-  userId       String       @unique
-  employerType EmployerType @default(COMPANY)
+  id            String       @id @default(cuid()) @map("_id")
+  userId        String       @unique
+  employerType  EmployerType @default(COMPANY)
   positionTitle String?
-  createdAt    DateTime     @default(now())
+  createdAt     DateTime     @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
@@ -499,40 +499,83 @@ enum CompanyStatus {
 }
 
 model Company {
-  id           String        @id @default(cuid()) @map("_id")
-  ownerId      String
-  name         String
-  slug         String        @unique
-  logoFileId   String?
-  description  String?
-  industry     String?
-  address      String?
-  locationId   String?
-  phone        String?
-  email        String?
-  website      String?
-  status       CompanyStatus @default(PENDING_REVIEW)
-  statusReason String?
-  verifiedAt   DateTime?
-  verifiedById String?
-  isDemo       Boolean       @default(false)
+  id               String        @id @default(cuid()) @map("_id")
+  ownerId          String
+  name             String
+  slug             String        @unique
+  logoFileId       String?
+  description      String?
+  industry         String?
+  address          String?
+  locationId       String?
+  phone            String?
+  email            String?
+  website          String?
+  status           CompanyStatus @default(PENDING_REVIEW)
+  statusReason     String?
+  verifiedAt       DateTime?
+  verifiedById     String?
+  isDemo           Boolean       @default(false)
   // Denormalized from visible CompanyReviews (written only by hired candidates).
-  ratingAverage Float?
-  ratingCount   Int          @default(0)
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
+  ratingAverage    Float?
+  ratingCount      Int           @default(0)
+  /// Paid job-posting plan: the company's jobs are shown to workers only until this date
+  /// (set when an admin approves a JobPostingPlan payment). Demo companies are exempt.
+  jobsVisibleUntil DateTime?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
 
-  owner         User                     @relation("CompanyOwner", fields: [ownerId], references: [id], onDelete: Cascade)
-  reviews       CompanyReview[]
+  owner          User                     @relation("CompanyOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  postingPlans   JobPostingPlan[]
+  reviews        CompanyReview[]
   advertisements Advertisement[]
-  logo          StoredFile?              @relation(fields: [logoFileId], references: [id], onDelete: SetNull)
-  location      Location?                @relation(fields: [locationId], references: [id], onDelete: SetNull)
-  members       CompanyMember[]
-  jobs          Job[]
-  verifications VerificationSubmission[]
+  logo           StoredFile?              @relation(fields: [logoFileId], references: [id], onDelete: SetNull)
+  location       Location?                @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  members        CompanyMember[]
+  jobs           Job[]
+  verifications  VerificationSubmission[]
 
   @@index([ownerId])
   @@index([status])
+}
+
+enum JobPlanPeriod {
+  MONTHLY
+  YEARLY
+}
+
+enum JobPlanStatus {
+  UNDER_REVIEW
+  ACTIVE
+  REJECTED
+}
+
+/// A company paying to have its job posts shown (200 birr / month or 1,000 birr / year),
+/// paid in cash or by transfer and confirmed by a Looso admin.
+model JobPostingPlan {
+  id             String        @id @default(cuid()) @map("_id")
+  companyId      String
+  requestedById  String?
+  period         JobPlanPeriod
+  amountMinor    Int
+  currency       String        @default("ETB")
+  method         String?
+  payerReference String?
+  note           String?
+  status         JobPlanStatus @default(UNDER_REVIEW)
+  startsAt       DateTime?
+  endsAt         DateTime?
+  receiptNumber  String?
+  reviewedById   String?
+  reviewedAt     DateTime?
+  reviewNote     String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, createdAt])
+  @@index([status, createdAt])
 }
 
 enum CompanyMemberRole {
@@ -541,7 +584,7 @@ enum CompanyMemberRole {
 }
 
 model CompanyMember {
-  id String @id @default(cuid()) @map("_id")
+  id        String            @id @default(cuid()) @map("_id")
   companyId String
   userId    String
   role      CompanyMemberRole @default(RECRUITER)
@@ -627,13 +670,13 @@ model Job {
   createdAt         DateTime          @default(now())
   updatedAt         DateTime          @updatedAt
 
-  company      Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  postedBy     User             @relation("JobPostedBy", fields: [postedById], references: [id], onDelete: Restrict)
-  category     JobCategory?     @relation(fields: [categoryId], references: [id], onDelete: SetNull)
-  location     Location?        @relation(fields: [locationId], references: [id], onDelete: SetNull)
-  skills       JobSkill[]
-  questions    JobQuestion[]
-  applications JobApplication[]
+  company        Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  postedBy       User             @relation("JobPostedBy", fields: [postedById], references: [id], onDelete: Restrict)
+  category       JobCategory?     @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  location       Location?        @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  skills         JobSkill[]
+  questions      JobQuestion[]
+  applications   JobApplication[]
   advertisements Advertisement[]
 
   @@index([status, publishedAt])
@@ -643,7 +686,7 @@ model Job {
 }
 
 model JobSkill {
-  id String @id @default(cuid()) @map("_id")
+  id      String @id @default(cuid()) @map("_id")
   jobId   String
   skillId String
 
@@ -692,22 +735,22 @@ enum ApplicationStatus {
 }
 
 model JobApplication {
-  id          String            @id @default(cuid()) @map("_id")
-  jobId       String
-  applicantId String
-  resumeId    String?
-  coverLetter String?
-  answers     Json? // [{ questionId, prompt, answer }]
-  status      ApplicationStatus @default(SUBMITTED)
-  interviewAt DateTime?
+  id               String            @id @default(cuid()) @map("_id")
+  jobId            String
+  applicantId      String
+  resumeId         String?
+  coverLetter      String?
+  answers          Json? // [{ questionId, prompt, answer }]
+  status           ApplicationStatus @default(SUBMITTED)
+  interviewAt      DateTime?
   interviewDetails String?
-  employerNote String? // private to employer
-  createdAt   DateTime          @default(now())
-  updatedAt   DateTime          @updatedAt
+  employerNote     String? // private to employer
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
 
-  job          Job                @relation(fields: [jobId], references: [id], onDelete: Cascade)
-  applicant    User               @relation(fields: [applicantId], references: [id], onDelete: Cascade)
-  resume       Resume?            @relation(fields: [resumeId], references: [id], onDelete: SetNull)
+  job           Job                @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  applicant     User               @relation(fields: [applicantId], references: [id], onDelete: Cascade)
+  resume        Resume?            @relation(fields: [resumeId], references: [id], onDelete: SetNull)
   events        ApplicationEvent[]
   conversations Conversation[]
   companyReview CompanyReview?
@@ -771,11 +814,11 @@ model ServiceRequest {
   createdAt        DateTime             @default(now())
   updatedAt        DateTime             @updatedAt
 
-  customer     User                       @relation("CustomerRequests", fields: [customerId], references: [id], onDelete: Cascade)
-  worker       User                       @relation("WorkerRequests", fields: [workerId], references: [id], onDelete: Cascade)
-  category     ServiceCategory            @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  location     Location?                  @relation(fields: [locationId], references: [id], onDelete: SetNull)
-  attachments  ServiceRequestAttachment[]
+  customer      User                       @relation("CustomerRequests", fields: [customerId], references: [id], onDelete: Cascade)
+  worker        User                       @relation("WorkerRequests", fields: [workerId], references: [id], onDelete: Cascade)
+  category      ServiceCategory            @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  location      Location?                  @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  attachments   ServiceRequestAttachment[]
   review        Review?
   conversations Conversation[]
 
@@ -801,28 +844,28 @@ enum ReviewStatus {
 }
 
 model Review {
-  id               String       @id @default(cuid()) @map("_id")
-  serviceRequestId String       @unique // one review per completed request
-  authorId         String
-  subjectId        String
-  rating           Int // 1..5, enforced by validation in reviewSchema + createReview
-  comment          String?
+  id                  String       @id @default(cuid()) @map("_id")
+  serviceRequestId    String       @unique // one review per completed request
+  authorId            String
+  subjectId           String
+  rating              Int // 1..5, enforced by validation in reviewSchema + createReview
+  comment             String?
   /// Optional detail ratings (1..5) for the work and the worker.
   qualityRating       Int?
   punctualityRating   Int?
   communicationRating Int?
   valueRating         Int?
   /// Would the customer hire this worker again?
-  recommend        Boolean?
+  recommend           Boolean?
   /// The worker's public reply to the review.
-  workerReply      String?
-  workerRepliedAt  DateTime?
-  status           ReviewStatus @default(VISIBLE)
-  hiddenReason     String?
-  hiddenById       String?
-  hiddenAt         DateTime?
-  createdAt        DateTime     @default(now())
-  updatedAt        DateTime     @updatedAt
+  workerReply         String?
+  workerRepliedAt     DateTime?
+  status              ReviewStatus @default(VISIBLE)
+  hiddenReason        String?
+  hiddenById          String?
+  hiddenAt            DateTime?
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
 
   serviceRequest ServiceRequest @relation(fields: [serviceRequestId], references: [id], onDelete: Cascade)
   author         User           @relation("ReviewAuthor", fields: [authorId], references: [id], onDelete: Cascade)
@@ -856,11 +899,11 @@ model CompanyReview {
 // ───────────────────────────── Messaging ─────────────────────────────
 
 model Conversation {
-  id               String    @id @default(cuid()) @map("_id")
+  id               String            @id @default(cuid()) @map("_id")
   serviceRequestId String? // at most one per request, enforced in ensureConversation()
   jobApplicationId String? // at most one per application, enforced in ensureConversation()
   lastMessageAt    DateTime?
-  createdAt        DateTime  @default(now())
+  createdAt        DateTime          @default(now())
   /// DIRECT = between members; SUPPORT = a member talking to the Looso staff team.
   kind             ConversationKind? @default(DIRECT)
   /// SUPPORT only: the member who opened it, whether it is open, and when staff last read it.
@@ -891,7 +934,7 @@ enum SupportStatus {
 }
 
 model ConversationParticipant {
-  id String @id @default(cuid()) @map("_id")
+  id             String    @id @default(cuid()) @map("_id")
   conversationId String
   userId         String
   lastReadAt     DateTime?
@@ -907,14 +950,14 @@ model ConversationParticipant {
 }
 
 model Message {
-  id             String    @id @default(cuid()) @map("_id")
-  conversationId String
-  senderId       String
-  body           String
+  id               String    @id @default(cuid()) @map("_id")
+  conversationId   String
+  senderId         String
+  body             String
   /// Optional photo (StoredFile, purpose CHAT_ATTACHMENT); visible to the conversation only.
   attachmentFileId String?
-  hiddenAt       DateTime? // set by moderators after a report
-  createdAt      DateTime  @default(now())
+  hiddenAt         DateTime? // set by moderators after a report
+  createdAt        DateTime  @default(now())
 
   conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   sender       User         @relation(fields: [senderId], references: [id], onDelete: Cascade)
@@ -953,7 +996,7 @@ model Notification {
 }
 
 model NotificationPreference {
-  id String @id @default(cuid()) @map("_id")
+  id     String           @id @default(cuid()) @map("_id")
   userId String
   type   NotificationType
   inApp  Boolean          @default(true)
@@ -966,14 +1009,14 @@ model NotificationPreference {
 }
 
 model Announcement {
-  id        String    @id @default(cuid()) @map("_id")
-  title     String
-  body      String
-  active    Boolean   @default(true)
-  startsAt  DateTime  @default(now())
-  endsAt    DateTime?
+  id          String    @id @default(cuid()) @map("_id")
+  title       String
+  body        String
+  active      Boolean   @default(true)
+  startsAt    DateTime  @default(now())
+  endsAt      DateTime?
   createdById String?
-  createdAt DateTime  @default(now())
+  createdAt   DateTime  @default(now())
 }
 
 // ───────────────────────────── Registration, payment, verification ─────────────────────────────
@@ -1070,16 +1113,16 @@ enum DocumentKind {
 }
 
 model VerificationSubmission {
-  id               String             @id @default(cuid()) @map("_id")
-  userId           String
-  companyId        String?
-  status           VerificationStatus @default(SUBMITTED)
-  applicantNote    String?
-  reviewerNote     String? // reason for decision / requested changes; shown to applicant
-  reviewedById     String?
-  reviewedAt       DateTime?
-  createdAt        DateTime           @default(now())
-  updatedAt        DateTime           @updatedAt
+  id            String             @id @default(cuid()) @map("_id")
+  userId        String
+  companyId     String?
+  status        VerificationStatus @default(SUBMITTED)
+  applicantNote String?
+  reviewerNote  String? // reason for decision / requested changes; shown to applicant
+  reviewedById  String?
+  reviewedAt    DateTime?
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
 
   user       User                   @relation("VerificationSubject", fields: [userId], references: [id], onDelete: Cascade)
   company    Company?               @relation(fields: [companyId], references: [id], onDelete: Cascade)
@@ -1120,7 +1163,7 @@ enum AdPlacementSlot {
 
 /// Moderation status is stored; Scheduled/Active/Expired are derived from dates for APPROVED ads.
 model Advertisement {
-  id             String   @id @default(cuid()) @map("_id")
+  id             String    @id @default(cuid()) @map("_id")
   ownerId        String
   businessName   String
   contactPhone   String?
@@ -1131,25 +1174,25 @@ model Advertisement {
   destinationUrl String?
   startsAt       DateTime
   endsAt         DateTime
-  status         AdStatus @default(PENDING)
+  status         AdStatus  @default(PENDING)
   moderationNote String?
   reviewedById   String?
   reviewedAt     DateTime?
-  isPaid         Boolean  @default(true)
+  isPaid         Boolean   @default(true)
   /// Optional job this ad promotes ("Sponsored job"); shown with a link to the job.
   jobId          String?
   companyId      String?
   /// Fee charged for the placement (minor units). Recorded by staff; payment kept in PaymentTransaction.
   chargeMinor    Int?
-  currency       String   @default("ETB")
-  postedByStaff  Boolean  @default(false)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  currency       String    @default("ETB")
+  postedByStaff  Boolean   @default(false)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
-  owner        User                    @relation("AdOwner", fields: [ownerId], references: [id], onDelete: Cascade)
-  image        StoredFile?             @relation(fields: [imageFileId], references: [id], onDelete: SetNull)
-  job          Job?                    @relation(fields: [jobId], references: [id], onDelete: SetNull)
-  company      Company?                @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  owner        User                     @relation("AdOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  image        StoredFile?              @relation(fields: [imageFileId], references: [id], onDelete: SetNull)
+  job          Job?                     @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  company      Company?                 @relation(fields: [companyId], references: [id], onDelete: SetNull)
   placements   AdvertisementPlacement[]
   events       AdvertisementEvent[]
   transactions PaymentTransaction[]
@@ -1159,7 +1202,7 @@ model Advertisement {
 }
 
 model AdvertisementPlacement {
-  id String @id @default(cuid()) @map("_id")
+  id              String          @id @default(cuid()) @map("_id")
   advertisementId String
   slot            AdPlacementSlot
 
@@ -1238,14 +1281,14 @@ model Report {
 }
 
 model SupportRequest {
-  id        String   @id @default(cuid()) @map("_id")
+  id        String       @id @default(cuid()) @map("_id")
   userId    String?
   name      String
   contact   String
   subject   String
   message   String
   status    ReportStatus @default(OPEN)
-  createdAt DateTime @default(now())
+  createdAt DateTime     @default(now())
 
   @@index([status])
 }

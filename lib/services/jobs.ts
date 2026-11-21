@@ -1,5 +1,6 @@
 import "server-only";
 import type { z } from "zod";
+import { jobsVisible } from "@/lib/domain/job-plans";
 import { db } from "@/lib/db";
 import { AppError, conflict, forbidden, notFound } from "@/lib/errors";
 import { audit } from "@/lib/audit";
@@ -184,7 +185,8 @@ export function publicJobWhere(now: Date = new Date()): Prisma.JobWhereInput {
     status: "PUBLISHED",
     // No deadline (stored as null, or never written by older/imported records) or not yet passed.
     OR: [{ deadline: null }, { deadline: { isSet: false } }, { deadline: { gte: now } }],
-    company: { status: { notIn: ["SUSPENDED", "REJECTED"] } },
+    // Only companies with a paid, admin-approved job posting plan (demo listings are exempt).
+    company: { status: { notIn: ["SUSPENDED", "REJECTED"] }, OR: [{ isDemo: true }, { jobsVisibleUntil: { gt: now } }] },
   };
 }
 
@@ -241,6 +243,7 @@ export async function applyToJob(user: SessionUser, d: z.output<typeof applicati
   const accepts = jobAcceptsApplications(job);
   if (!accepts.ok) throw conflict(accepts.reason);
   if (job.company.ownerId === user.id) throw forbidden("You cannot apply to your own job.");
+  if (!jobsVisible(job.company)) throw conflict("This job is not open for applications right now.");
 
   if (d.resumeId) {
     const resume = await db.resume.findFirst({ where: { id: d.resumeId, userId: user.id } });

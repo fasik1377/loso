@@ -22,6 +22,7 @@ import {
   Plus,
   ScrollText,
   ShieldCheck,
+  Receipt,
   Search,
   Settings,
   Star,
@@ -60,11 +61,12 @@ const ICONS = {
   tags: Tags,
   scroll: ScrollText,
   shield: ShieldCheck,
+  receipt: Receipt,
 } as const;
 
 /** Polls unread counts every 30s (basic polling — no realtime provider configured). */
 function useCounts() {
-  const [counts, setCounts] = useState<Record<BadgeKey, number>>({ messages: 0, notifications: 0, leads: 0, pendingUsers: 0, payments: 0, verifications: 0, support: 0, reports: 0 });
+  const [counts, setCounts] = useState<Record<BadgeKey, number>>({ messages: 0, notifications: 0, leads: 0, pendingUsers: 0, payments: 0, verifications: 0, support: 0, reports: 0, jobPlans: 0 });
   useEffect(() => {
     let alive = true;
     const load = () =>

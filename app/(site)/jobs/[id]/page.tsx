@@ -6,6 +6,8 @@ import { notFound } from "next/navigation";
 import { after, connection } from "next/server";
 import { Briefcase, Building2, CalendarClock, ExternalLink, Mail, MapPin, Users } from "lucide-react";
 import { db } from "@/lib/db";
+import { jobsVisible } from "@/lib/domain/job-plans";
+import { userCan } from "@/lib/domain/permissions";
 import { getCurrentUser } from "@/lib/auth/session";
 import { deadlinePassed, jobAcceptsApplications } from "@/lib/domain/application";
 import { formatRange } from "@/lib/money";
@@ -21,9 +23,9 @@ import { JsonLd, breadcrumbLd, jobPostingLd, summarize } from "@/lib/seo";
 export async function generateMetadata({ params }: PageProps<"/jobs/[id]">): Promise<Metadata> {
   const { id } = await params;
   const job = await db.job
-    .findUnique({ where: { id }, select: { title: true, description: true, status: true, employmentType: true, company: { select: { name: true, status: true } }, location: { select: { name: true } } } })
+    .findUnique({ where: { id }, select: { title: true, description: true, status: true, employmentType: true, company: { select: { name: true, status: true, isDemo: true, jobsVisibleUntil: true } }, location: { select: { name: true } } } })
     .catch(() => null);
-  if (!job || job.status !== "PUBLISHED" || ["SUSPENDED", "REJECTED"].includes(job.company.status)) {
+  if (!job || job.status !== "PUBLISHED" || ["SUSPENDED", "REJECTED"].includes(job.company.status) || !jobsVisible(job.company)) {
     return { title: "Job not available", robots: { index: false, follow: true } };
   }
   const where = job.location ? `${job.location.name}, Hawassa` : "Hawassa";
@@ -58,6 +60,8 @@ async function JobDetailPageContent({ params }: PageProps<"/jobs/[id]">) {
   // Unpublished jobs are only visible to their owner.
   if (!job || (job.status !== "PUBLISHED" && job.status !== "CLOSED" && !isOwner)) notFound();
   if (["SUSPENDED", "REJECTED"].includes(job.company.status) && !isOwner) notFound();
+  // Hidden until the company has a paid, admin-approved job posting plan (owner and moderators can still look).
+  if (!jobsVisible(job.company) && !isOwner && !(user && userCan(user, "content.moderate"))) notFound();
 
   if (!isOwner && job.status === "PUBLISHED") {
     after(() => db.job.update({ where: { id: job.id }, data: { viewCount: { increment: 1 } } }).catch(() => undefined));

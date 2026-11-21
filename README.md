@@ -198,6 +198,12 @@ On *Admin → Users → (member)*:
 - **Delete account permanently** needs the **Delete users** privilege. It is not in any default role, so the super admin grants it explicitly. It requires a reason, typing DELETE and the admin’s password, and it cannot be undone. The audit log keeps who deleted the account and why.
 - Password, details and delete changes all require the admin to re-enter their own password. Only the super admin can change other admin accounts, and the super admin account can’t be changed here.
 
+### Company job posting plans (paid)
+
+- Verified companies can write and publish jobs, but workers only see them while the company has an active plan: **200 birr / month** or **1,000 birr / year** (prices in `lib/domain/job-plans.ts`).
+- The employer opens **Job posting plan** (`/employer/plan`), chooses monthly or yearly, pays by cash or transfer and presses "I have paid". Admins with `payments.review` confirm or reject it under **Admin → Company job plans** (`/admin/job-plans`), or record cash handed over in person.
+- Approval sets `Company.jobsVisibleUntil`; `publicJobWhere()` hides every job of a company without a current plan (search, home page, sitemap, job page and applying). Renewing early adds the time after the current end date. Demo companies are exempt.
+
 ## Security notes
 
 - **Admins & privileges** — the super admin (created with `npm run admin:create`) manages every other

@@ -139,10 +139,12 @@ export default async function AdminOverviewPage() {
     return { key: dayKey.format(d), label: dayLabel.format(d), value: counts.get(dayKey.format(d)) ?? 0 };
   });
 
+  const pendingJobPlans = can("payments.review") ? await db.jobPostingPlan.count({ where: { status: "UNDER_REVIEW" } }) : 0;
   const queues: { href: string; label: string; count: number; perm: Permission; icon: ReactNode }[] = [
     { href: "/admin/support", label: "Support chats waiting", count: supportWaiting, perm: "support.chat", icon: <Headphones className="h-5 w-5" /> },
     { href: "/admin/approvals", label: "New members waiting", count: pendingUsers.length, perm: "verifications.review", icon: <UserCheck className="h-5 w-5" /> },
     { href: "/admin/payments", label: "Payment reviews", count: pendingPayments, perm: "payments.review", icon: <CreditCard className="h-5 w-5" /> },
+    { href: "/admin/job-plans", label: "Company job plan payments", count: pendingJobPlans, perm: "payments.review", icon: <Briefcase className="h-5 w-5" /> },
     { href: "/admin/verifications?type=user", label: "Identity verifications", count: pendingUserVerifications, perm: "verifications.review", icon: <FileCheck2 className="h-5 w-5" /> },
     { href: "/admin/verifications?type=company", label: "Company verifications", count: pendingCompanyVerifications, perm: "verifications.review", icon: <Building2 className="h-5 w-5" /> },
     { href: "/admin/jobs?status=PENDING_REVIEW", label: "Jobs awaiting review", count: pendingJobs, perm: "content.moderate", icon: <Briefcase className="h-5 w-5" /> },

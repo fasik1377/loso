@@ -554,6 +554,31 @@ describe.skipIf(!enabled)("workflows (database)", async () => {
     await db.company.updateMany({ where: { ownerId: employer.id }, data: { status: "APPROVED" } });
     await jobs.setJobStatus(employer, draft.id, "PUBLISHED");
     const q = await db.jobQuestion.findFirstOrThrow({ where: { jobId: draft.id } });
+
+    // Paid job posting: hidden from workers until the company pays and an admin approves.
+    const plans = await import("@/lib/services/job-plans");
+    const admin = await staff("ADMIN");
+    const isPublic = async () => (await db.job.count({ where: { ...jobs.publicJobWhere(), id: draft.id } })) === 1;
+    expect(await isPublic()).toBe(false);
+    await expect(jobs.applyToJob(worker, { jobId: draft.id, resumeId: undefined, coverLetter: undefined, answers: { [q.id]: "3" } })).rejects.toThrow(/not open/);
+    const first = await plans.requestJobPlan(employer, { period: "MONTHLY", method: "bank_transfer", payerReference: "FT123" });
+    expect(first).toMatchObject({ status: "UNDER_REVIEW", amountMinor: 200_00 });
+    await expect(plans.requestJobPlan(employer, { period: "YEARLY", method: "cash_office" })).rejects.toThrow(/already have a payment waiting/);
+    await expect(plans.approveJobPlan(worker, first.id)).rejects.toThrow(/privilege/);
+    await plans.rejectJobPlan(admin, first.id, "Transfer not found on the statement");
+    expect(await isPublic()).toBe(false);
+    const yearly = await plans.requestJobPlan(employer, { period: "YEARLY", method: "cash_office" });
+    expect(yearly.amountMinor).toBe(1_000_00);
+    const ok = await plans.approveJobPlan(admin, yearly.id);
+    expect(ok.receiptNumber).toMatch(/^LOOSO-J-/);
+    await expect(plans.approveJobPlan(admin, yearly.id)).rejects.toThrow(/already been handled/);
+    expect(await isPublic()).toBe(true);
+    // Renewing early adds the new month after the current end date.
+    const company = await db.company.findFirstOrThrow({ where: { ownerId: employer.id } });
+    const renewed = await plans.recordJobPlanPayment(admin, company.id, { period: "MONTHLY", method: "cash_office" });
+    expect(renewed.endsAt.getTime()).toBeGreaterThan(ok.endsAt.getTime() + 27 * 86_400_000);
+    expect(await db.notification.count({ where: { userId: employer.id, type: "PAYMENT" } })).toBe(3);
+
     const app = await jobs.applyToJob(worker, { jobId: draft.id, resumeId: undefined, coverLetter: undefined, answers: { [q.id]: "3" } });
     await expect(jobs.applyToJob(worker, { jobId: draft.id, resumeId: undefined, coverLetter: undefined, answers: { [q.id]: "3" } })).rejects.toThrow(/already applied/);
 

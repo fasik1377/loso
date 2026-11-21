@@ -2,7 +2,7 @@ import type { Permission } from "@/lib/domain/permissions";
 import { isStaff } from "@/lib/domain/permissions";
 import type { Role } from "@/lib/generated/prisma";
 
-export type BadgeKey = "messages" | "notifications" | "leads" | "pendingUsers" | "payments" | "verifications" | "support" | "reports";
+export type BadgeKey = "messages" | "notifications" | "leads" | "pendingUsers" | "payments" | "verifications" | "support" | "reports" | "jobPlans";
 
 export interface NavItem {
   href: string;
@@ -63,6 +63,7 @@ export function navFor(roles: Role[], permissions: readonly Permission[] = []): 
         { href: "/employer/company", label: "Company", icon: "building" },
         { href: "/employer/jobs", label: "Job posts", icon: "briefcase" },
         { href: "/employer/jobs/new", label: "Post a job", icon: "plus" },
+        { href: "/employer/plan", label: "Job posting plan", icon: "receipt" },
         { href: "/employer/applicants", label: "Applicants", icon: "users" },
         { href: "/employer/advertisements", label: "Advertising", icon: "megaphone" },
       ],
@@ -73,6 +74,7 @@ export function navFor(roles: Role[], permissions: readonly Permission[] = []): 
       { href: "/admin", label: "Overview", icon: "chart", perm: "admin.access" },
       { href: "/admin/approvals", label: "New members", icon: "usercheck", perm: "verifications.review", badge: "pendingUsers" },
       { href: "/admin/payments", label: "Payments", icon: "wallet", perm: "payments.review", badge: "payments" },
+      { href: "/admin/job-plans", label: "Company job plans", icon: "receipt", perm: "payments.review", badge: "jobPlans" },
       { href: "/admin/support", label: "Support chat", icon: "message", perm: "support.chat", badge: "support" },
       { href: "/admin/verifications", label: "Documents", icon: "badge", perm: "verifications.review", badge: "verifications" },
       { href: "/admin/users", label: "Users", icon: "users", perm: "users.view" },
