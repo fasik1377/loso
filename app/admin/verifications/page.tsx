@@ -12,6 +12,7 @@ import { reviewVerificationAction } from "@/lib/actions/admin";
 import { Badge, Card, CardBody, EmptyState, PageHeader, Pagination, Table, cx } from "@/components/ui/primitives";
 import { StatusBadge } from "@/components/ui/status";
 import { DecisionForm, FileLink, SectionTitle } from "@/components/admin/action-forms";
+import { DocumentViewer } from "@/components/admin/document-viewer";
 
 export const metadata: Metadata = { title: "Verifications" };
 
@@ -141,8 +142,15 @@ export default async function AdminVerificationsPage({ searchParams }: PageProps
                           <p className="whitespace-pre-line text-ink">{s.applicantNote}</p>
                         </div>
                       )}
+                      <DocumentViewer
+                        title="Documents"
+                        items={s.documents.flatMap((d) => {
+                          const href = fileUrl(d.fileId);
+                          return href ? [{ id: d.id, label: `${humanize(d.kind)}: ${d.file.originalName}`, group: "Submitted documents", href, isPdf: d.file.mimeType === "application/pdf" }] : [];
+                        })}
+                      />
                       <div>
-                        <p className="text-xs font-medium text-muted">Documents ({s.documents.length})</p>
+                        <p className="text-xs font-medium text-muted">Files</p>
                         <ul className="mt-1 space-y-1">
                           {s.documents.map((d) => (
                             <li key={d.id}>

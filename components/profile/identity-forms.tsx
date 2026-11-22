@@ -29,12 +29,12 @@ export function NationalIdForm({ current }: { current?: { type: NationalIdKind; 
         >
           <Input name="idNumber" required autoComplete="off" inputMode={type === "FAYDA" ? "numeric" : "text"} placeholder={current?.last4 ? `Current: ••••${current.last4}` : undefined} />
         </Field>
-        <Field label={type === "PASSPORT" ? "Photo page" : "Front of the ID"} name="idFront" required={!keepPhotos} hint={keepPhotos ? "Leave empty to keep the current photo." : "JPG, PNG or PDF, max 5 MB."}>
-          <Input name="idFront" type="file" accept="image/jpeg,image/png,application/pdf" required={!keepPhotos} />
+        <Field label={type === "PASSPORT" ? "Photo page" : "Front of the ID"} name="idFront" required={!keepPhotos} hint={keepPhotos ? "Leave empty to keep the current photo." : "JPG, PNG, iPhone HEIC or PDF, max 5 MB."}>
+          <Input name="idFront" type="file" accept="image/jpeg,image/png,image/heic,image/heif,.heic,.heif,application/pdf" required={!keepPhotos} />
         </Field>
         {needsBackSide(type) && (
-          <Field label="Back of the ID" name="idBack" required={!keepPhotos} hint={keepPhotos ? "Leave empty to keep the current photo." : "JPG, PNG or PDF, max 5 MB."}>
-            <Input name="idBack" type="file" accept="image/jpeg,image/png,application/pdf" required={!keepPhotos} />
+          <Field label="Back of the ID" name="idBack" required={!keepPhotos} hint={keepPhotos ? "Leave empty to keep the current photo." : "JPG, PNG, iPhone HEIC or PDF, max 5 MB."}>
+            <Input name="idBack" type="file" accept="image/jpeg,image/png,image/heic,image/heif,.heic,.heif,application/pdf" required={!keepPhotos} />
           </Field>
         )}
       </div>
@@ -68,8 +68,8 @@ export function DocumentForm() {
         <Field label="Title" name="title" required>
           <Input name="title" required maxLength={100} placeholder="e.g. Electrical installation certificate" />
         </Field>
-        <Field label="File" name="file" required hint="PDF, JPG or PNG, max 5 MB">
-          <Input name="file" type="file" accept="application/pdf,image/jpeg,image/png" required />
+        <Field label="File" name="file" required hint="PDF, JPG, PNG or iPhone HEIC, max 5 MB">
+          <Input name="file" type="file" accept="image/jpeg,image/png,image/heic,image/heif,.heic,.heif,application/pdf" required />
         </Field>
       </div>
       <SubmitButton variant="outline" pendingText="Uploading…">

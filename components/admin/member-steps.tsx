@@ -136,7 +136,7 @@ function IdPanel({ userId, identity }: { userId: string; identity: MemberStepsPr
         )}
         <label className="flex items-start gap-2">
           <input type="radio" name="how" value="in_person" defaultChecked={!identity.docsWaiting} className="mt-0.5 h-4 w-4 accent-brand" />
-          <span>I saw their National ID (or passport) in person</span>
+          <span>I checked their National ID (or passport): in person, or the ID photos shown above</span>
         </label>
       </fieldset>
       <input name="note" maxLength={500} placeholder="Note (optional)" aria-label="Note (optional)" className={inputClass} />
@@ -171,14 +171,14 @@ function ApprovePanel({ userId, firstName, fee, identity }: { userId: string; fi
           <label className="flex items-start gap-2 text-sm text-ink">
             <input type="checkbox" name="idInPerson" value="1" className="mt-0.5 h-4 w-4 accent-brand" />
             <span>
-              I saw their National ID (or passport) in person
+              I checked their National ID (or passport): in person, or the ID photos shown above
               {identity.docsWaiting && <span className="block text-xs text-muted">Not needed if their uploaded documents look right; approving also approves them.</span>}
             </span>
           </label>
         )}
         {!feeLeft && !idLeft && <Done>Fee and ID are done. Approve to let them start using Looso.</Done>}
         <input name="note" maxLength={500} placeholder="Note (optional)" aria-label="Note (optional)" className={inputClass} />
-        <SubmitButton variant="primary" pendingText="Approving…" className="w-full">
+        <SubmitButton variant="primary" pendingText="Approving… (a few seconds)" className="w-full">
           <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> Approve {firstName}
         </SubmitButton>
       </ActionForm>

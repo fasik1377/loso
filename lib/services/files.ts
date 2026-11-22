@@ -2,7 +2,8 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { db } from "@/lib/db";
 import { AppError } from "@/lib/errors";
-import { EXTENSION, UPLOAD_RULES, safeFileName, sniffMime } from "@/lib/domain/files";
+import { EXTENSION, UPLOAD_RULES, isHeic, safeFileName, sniffMime } from "@/lib/domain/files";
+import { heicToJpeg } from "./heic";
 import { userCan } from "@/lib/domain/permissions";
 import type { FilePurpose } from "@/lib/generated/prisma";
 import type { SessionUser } from "@/lib/auth/session";
@@ -13,10 +14,22 @@ export async function saveUpload(file: File, purpose: FilePurpose, ownerId: stri
   const rule = UPLOAD_RULES[purpose];
   if (file.size === 0) throw new AppError("The selected file is empty.");
   if (file.size > rule.maxBytes) throw new AppError(`File is too large. Maximum size is ${Math.round(rule.maxBytes / 1024 / 1024)} MB.`);
-  const bytes = Buffer.from(await file.arrayBuffer());
+  let bytes: Buffer = Buffer.from(await file.arrayBuffer());
+  let name = file.name;
+  // iPhone photos (HEIC) are converted to JPEG wherever JPEG is allowed.
+  if (isHeic(bytes) && rule.mimes.includes("image/jpeg")) {
+    try {
+      bytes = await heicToJpeg(bytes);
+    } catch {
+      throw new AppError("We could not read this iPhone photo. Please try another photo, or share it as JPG.");
+    }
+    name = name.replace(/.(heic|heif)$/i, "") + ".jpg";
+  }
   const mime = sniffMime(bytes);
   if (!mime || !rule.mimes.includes(mime)) {
-    throw new AppError(`Unsupported file type. Allowed: ${rule.mimes.map((m) => EXTENSION[m].toUpperCase()).join(", ")}.`);
+    const allowed = rule.mimes.map((m) => EXTENSION[m].toUpperCase());
+    if (rule.mimes.includes("image/jpeg")) allowed.push("HEIC (iPhone)");
+    throw new AppError(`Unsupported file type. Allowed: ${allowed.join(", ")}.`);
   }
   const key = `${purpose.toLowerCase()}/${ownerId}/${randomUUID()}.${EXTENSION[mime]}`;
   await storage().put(key, bytes, mime);
@@ -24,9 +37,9 @@ export async function saveUpload(file: File, purpose: FilePurpose, ownerId: stri
     data: {
       ownerId,
       storageKey: key,
-      originalName: safeFileName(file.name),
+      originalName: safeFileName(name),
       mimeType: mime,
-      sizeBytes: file.size,
+      sizeBytes: bytes.length,
       visibility: rule.visibility,
       purpose,
     },

@@ -126,7 +126,7 @@ export async function deleteUserAction(_: StaffActionResult | null, form: FormDa
 
 /** "Approve" on the New members page: confirm the fee (if needed), the identity check, then activate. */
 export async function approveMemberAction(_: ActionResult | null, form: FormData): Promise<ActionResult> {
-  return safeAction(async () => {
+  const result = await safeAction(async () => {
     const actor = await assertPermission("verifications.review");
     const id = userId(form);
     const raw = String(form.get("method") ?? "");
@@ -140,11 +140,14 @@ export async function approveMemberAction(_: ActionResult | null, form: FormData
     const parts = [r.paymentConfirmed && "payment confirmed", r.identity === "in_person" && "ID checked in person", r.identity === "documents" && "documents approved"].filter(Boolean);
     return { ok: true, message: `Approved! ${parts.length ? `(${parts.join(", ")}) ` : ""}They can now use Looso and were notified.` };
   });
+  // The card leaves the waiting list once approved, so show the result at the top of the page.
+  if (result.ok) redirect(`/admin/approvals?approved=${encodeURIComponent(userId(form))}`);
+  return result;
 }
 
 /** "Deny" on the New members page: rejects the registration with a reason the person can read. */
 export async function denyMemberAction(_: ActionResult | null, form: FormData): Promise<ActionResult> {
-  return safeAction(async () => {
+  const result = await safeAction(async () => {
     const actor = await assertPermission("verifications.review");
     const id = userId(form);
     const reason = String(form.get("note") ?? "").trim().slice(0, 1000);
@@ -155,6 +158,8 @@ export async function denyMemberAction(_: ActionResult | null, form: FormData): 
     revalidatePath("/admin");
     return { ok: true, message: "Registration denied. The person was notified with your reason." };
   });
+  if (result.ok) redirect(`/admin/approvals?denied=${encodeURIComponent(userId(form))}`);
+  return result;
 }
 
 /** "ID check" step on the New members page: approve uploaded documents or record an in-person check. */

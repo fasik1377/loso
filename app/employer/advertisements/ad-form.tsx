@@ -39,8 +39,8 @@ export function AdForm() {
           <Input name="endsAt" type="date" required />
         </Field>
       </div>
-      <Field label="Banner image (optional)" name="image" hint="JPG, PNG or WebP, max 2 MB. Recommended 600×400. No SVG/HTML.">
-        <Input name="image" type="file" accept="image/jpeg,image/png,image/webp" />
+      <Field label="Banner image (optional)" name="image" hint="JPG, PNG, WebP or iPhone HEIC, max 2 MB. Recommended 600×400. No SVG/HTML.">
+        <Input name="image" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif" />
       </Field>
       <fieldset>
         <legend className="mb-2 text-sm font-medium text-ink">Placements <span className="text-danger">*</span></legend>

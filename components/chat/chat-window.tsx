@@ -199,7 +199,8 @@ export function ChatWindow({
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
-    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return setError("Photos must be JPG, PNG or WebP.");
+    // iPhone HEIC files sometimes arrive with an empty type on Windows: fall back to the extension.
+    if (!/^image\/(jpeg|png|webp|heic|heif)$/.test(file.type) && !/\.(heic|heif)$/i.test(file.name)) return setError("Photos must be JPG, PNG, WebP or iPhone HEIC.");
     if (file.size > MAX_PHOTO) return setError("Photos can be up to 5 MB.");
     setError(null);
     setPhoto({ file, url: URL.createObjectURL(file) });
@@ -348,7 +349,7 @@ export function ChatWindow({
           <button type="button" onClick={() => fileRef.current?.click()} aria-label="Attach a photo" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-canvas hover:text-ink">
             <ImagePlus className="h-5 w-5" aria-hidden="true" />
           </button>
-          <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" tabIndex={-1} onChange={pickPhoto} />
+          <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif" className="sr-only" tabIndex={-1} onChange={pickPhoto} />
           <label htmlFor={`chat-input-${conversationId}`} className="sr-only">Message</label>
           <textarea
             ref={inputRef}

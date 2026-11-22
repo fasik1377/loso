@@ -24,8 +24,8 @@ export function BasicProfileForm({
     <ActionForm action={updateProfileAction}>
       <div className="flex items-center gap-4">
         <Avatar name={defaults.fullName} src={defaults.avatarUrl} size={64} />
-        <Field label="Profile photo" name="avatar" hint="JPG, PNG or WebP, max 2 MB. Public.">
-          <Input name="avatar" type="file" accept="image/jpeg,image/png,image/webp" />
+        <Field label="Profile photo" name="avatar" hint="JPG, PNG, WebP or iPhone HEIC, max 2 MB. Public.">
+          <Input name="avatar" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif" />
         </Field>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
@@ -190,8 +190,8 @@ export function PortfolioForm() {
         <Field label="Title" name="title" required>
           <Input name="title" maxLength={100} required />
         </Field>
-        <Field label="Image" name="image" required hint="JPG, PNG or WebP, max 4 MB">
-          <Input name="image" type="file" accept="image/jpeg,image/png,image/webp" required />
+        <Field label="Image" name="image" required hint="JPG, PNG, WebP or iPhone HEIC, max 4 MB">
+          <Input name="image" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif" required />
         </Field>
       </div>
       <Field label="Description" name="description">

@@ -18,11 +18,11 @@ export function VerificationForm() {
       <Field label="Identity document type" name="idKind" required>
         <Select name="idKind" options={KINDS} placeholder="Choose a document" required />
       </Field>
-      <Field label="Identity document" name="idDocument" required hint="Clear photo or PDF, max 5 MB.">
-        <Input name="idDocument" type="file" accept="image/jpeg,image/png,application/pdf" required />
+      <Field label="Identity document" name="idDocument" required hint="Clear photo (JPG, PNG or iPhone HEIC) or PDF, max 5 MB.">
+        <Input name="idDocument" type="file" accept="image/jpeg,image/png,image/heic,image/heif,.heic,.heif,application/pdf" required />
       </Field>
       <Field label="Certificate or training document (optional)" name="certificate">
-        <Input name="certificate" type="file" accept="image/jpeg,image/png,application/pdf" />
+        <Input name="certificate" type="file" accept="image/jpeg,image/png,image/heic,image/heif,.heic,.heif,application/pdf" />
       </Field>
       <Field label="Note for the reviewer (optional)" name="note">
         <Textarea name="note" rows={2} maxLength={1000} />

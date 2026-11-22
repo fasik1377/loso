@@ -5,7 +5,7 @@ import { averageRating, companyReviewEligibility, reviewEligibility } from "@/li
 import { applicantCanWithdraw, employerCanMove, employerCanSetJobStatus, jobAcceptsApplications } from "@/lib/domain/application";
 import { canAssignRole, hasPermission } from "@/lib/domain/permissions";
 import { adDisplayStatus, sanitizeDestinationUrl } from "@/lib/domain/ads";
-import { safeFileName, sniffMime } from "@/lib/domain/files";
+import { isHeic, safeFileName, sniffMime } from "@/lib/domain/files";
 
 describe("account stage (payment and verification are independent)", () => {
   const worker = { status: "PENDING" as const, roles: ["WORKER" as const] };
@@ -163,6 +163,13 @@ describe("file validation", () => {
     expect(sniffMime(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))).toBe("image/png");
     expect(sniffMime(new TextEncoder().encode("%PDF-1.7"))).toBe("application/pdf");
     expect(sniffMime(new TextEncoder().encode("<svg onload=alert(1)>"))).toBeNull();
+    // iPhone HEIC: recognised by its ftyp brand (then converted to JPEG); AVIF and MP4 are not HEIC.
+    const box = (brand: string) => new Uint8Array([0, 0, 0, 0x18, ...new TextEncoder().encode("ftyp" + brand)]);
+    expect(isHeic(box("heic"))).toBe(true);
+    expect(isHeic(box("mif1"))).toBe(true);
+    expect(isHeic(box("avif"))).toBe(false);
+    expect(isHeic(box("isom"))).toBe(false);
+    expect(sniffMime(box("heic"))).toBeNull(); // never stored as HEIC
     expect(sniffMime(new TextEncoder().encode("<html><script>"))).toBeNull();
   });
   it("strips paths from file names", () => {

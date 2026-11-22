@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
-import { CheckCircle2, PartyPopper, Phone, Search, UserCheck } from "lucide-react";
+import { CheckCircle2, MapPin, PartyPopper, Phone, Search, UserCheck, Wallet } from "lucide-react";
 import { requirePermissionPage } from "@/lib/auth/guards";
 import { db } from "@/lib/db";
 import type { Prisma } from "@/lib/generated/prisma";
@@ -12,17 +13,32 @@ import { formatMoney } from "@/lib/money";
 import { formatPhone } from "@/lib/phone";
 import { humanize, timeAgo } from "@/lib/format";
 import { str } from "@/lib/search-params";
-import { Badge, Card, CardBody, EmptyState } from "@/components/ui/primitives";
+import { Alert, Badge, Card, CardBody, EmptyState } from "@/components/ui/primitives";
+import { SitePageSkeleton } from "@/components/layout/site-page-skeleton";
+import { DocumentViewer, type ViewerItem } from "@/components/admin/document-viewer";
+import { formatRange } from "@/lib/money";
 import { MemberSteps, type StepState } from "@/components/admin/member-steps";
 
 export const metadata: Metadata = { title: "New members" };
 
+// Live data streams in behind Suspense, so the page shell shows at once.
+export default function ApprovalsPage(props: PageProps<"/admin/approvals">) {
+  return (
+    <Suspense fallback={<SitePageSkeleton />}>
+      <ApprovalsContent {...props} />
+    </Suspense>
+  );
+}
+
 /** One clear place to approve or deny new workers and employers. */
-export default async function ApprovalsPage({ searchParams }: PageProps<"/admin/approvals">) {
+async function ApprovalsContent({ searchParams }: PageProps<"/admin/approvals">) {
   const viewer = await requirePermissionPage("verifications.review");
   await connection(); // live queue
   const sp = await searchParams;
   const q = str(sp, "q")?.trim();
+  const approvedId = str(sp, "approved");
+  const deniedId = str(sp, "denied");
+  const decided = approvedId || deniedId ? await db.user.findUnique({ where: { id: (approvedId ?? deniedId)! }, select: { fullName: true, status: true } }).catch(() => null) : null;
   const digits = q?.replace(/\D/g, "").replace(/^(251|0)/, "");
   const canConfirmPay = userCan(viewer, "payments.review");
   const now = new Date();
@@ -40,16 +56,27 @@ export default async function ApprovalsPage({ searchParams }: PageProps<"/admin/
         phone: true,
         createdAt: true,
         roles: { select: { role: true } },
-        profile: { select: { nationalIdSubmittedAt: true } },
+        profile: { select: { nationalIdSubmittedAt: true, nationalIdType: true, nationalIdFrontFileId: true, nationalIdBackFileId: true } },
+        documents: { select: { id: true, title: true, fileId: true }, take: 6 },
         ownedCompanies: { select: { name: true }, take: 1 },
-        workerProfile: { select: { portfolio: { select: { id: true, title: true, fileId: true }, orderBy: { createdAt: "desc" }, take: 8 } } },
+        workerProfile: {
+          select: {
+            headline: true,
+            priceMinMinor: true,
+            priceMaxMinor: true,
+            currency: true,
+            pricingMethod: true,
+            areas: { select: { location: { select: { name: true } } }, take: 3 },
+            portfolio: { select: { id: true, title: true, fileId: true }, orderBy: { createdAt: "desc" }, take: 12 },
+          },
+        },
         registrationPayments: {
           select: { status: true, amountMinor: true, currency: true, transactions: { where: { status: "SUBMITTED" }, orderBy: { createdAt: "desc" }, take: 1, select: { method: true, createdAt: true } } },
         },
         verifications: {
           orderBy: { createdAt: "desc" },
           take: 1,
-          select: { status: true, documents: { select: { id: true, kind: true, fileId: true } } },
+          select: { status: true, documents: { select: { id: true, kind: true, fileId: true, file: { select: { mimeType: true } } } } },
         },
       },
       orderBy: { createdAt: "desc" },
@@ -64,8 +91,38 @@ export default async function ApprovalsPage({ searchParams }: PageProps<"/admin/
     }),
   ]);
 
+  // Which profile files are PDFs (verification documents carry their type already).
+  const profileFileIds = members.flatMap((m) => [m.profile?.nationalIdFrontFileId, m.profile?.nationalIdBackFileId, ...m.documents.map((d) => d.fileId)]).filter((x): x is string => !!x);
+  const pdfIds = new Set(
+    profileFileIds.length
+      ? (await db.storedFile.findMany({ where: { id: { in: profileFileIds }, mimeType: "application/pdf" }, select: { id: true } })).map((f) => f.id)
+      : [],
+  );
+  const viewerItems = (m: (typeof members)[number]): ViewerItem[] => {
+    const items: ViewerItem[] = [];
+    const add = (fileId: string | null | undefined, label: string, group: string, isPdf: boolean, key = fileId) => {
+      const href = fileUrl(fileId);
+      if (href && key) items.push({ id: key, label, group, href, isPdf });
+    };
+    const idName = m.profile?.nationalIdType ? humanize(m.profile.nationalIdType) : "ID";
+    add(m.profile?.nationalIdFrontFileId, `${idName} (front)`, "Identity", pdfIds.has(m.profile?.nationalIdFrontFileId ?? ""));
+    add(m.profile?.nationalIdBackFileId, `${idName} (back)`, "Identity", pdfIds.has(m.profile?.nationalIdBackFileId ?? ""));
+    for (const d of m.verifications[0]?.documents ?? []) add(d.fileId, humanize(d.kind), "Submitted for verification", d.file?.mimeType === "application/pdf", d.id);
+    for (const d of m.documents) add(d.fileId, d.title, "Certificates", pdfIds.has(d.fileId), d.id);
+    for (const ph of m.workerProfile?.portfolio ?? []) add(ph.fileId, `Work photo: ${ph.title}`, "Work photos", false, ph.id);
+    return items;
+  };
+
   return (
     <div className="space-y-6">
+      {decided && approvedId && (
+        <Alert tone="success" title={decided.status === "ACTIVE" ? `${decided.fullName} was approved` : "Approval saved"}>
+          They can now use Looso and were notified. You can see them under “Recently approved” below.
+        </Alert>
+      )}
+      {decided && deniedId && (
+        <Alert tone="warning" title={`${decided.fullName} was denied`}>They were notified with your reason.</Alert>
+      )}
       <section className="relative overflow-hidden rounded-3xl bg-brand-deep px-6 py-6 text-white sm:px-8">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -138,21 +195,23 @@ export default async function ApprovalsPage({ searchParams }: PageProps<"/admin/
                     </div>
                   </div>
 
-                  {(m.workerProfile?.portfolio.length ?? 0) > 0 && (
-                    <div>
-                      <p className="mb-1.5 text-xs font-medium text-muted">Photos of their work</p>
-                      <ul className="flex gap-2 overflow-x-auto pb-1">
-                        {m.workerProfile!.portfolio.map((p) => (
-                          <li key={p.id} className="shrink-0">
-                            <a href={fileUrl(p.fileId) ?? "#"} target="_blank" rel="noopener noreferrer" title={p.title}>
-                              {/* eslint-disable-next-line @next/next/no-img-element -- authorized file route */}
-                              <img src={fileUrl(p.fileId)!} alt={p.title} className="h-16 w-16 rounded-lg border border-line object-cover transition-transform hover:scale-105" loading="lazy" />
-                            </a>
-                          </li>
-                        ))}
-                      </ul>
+                  {m.workerProfile && (m.workerProfile.headline || m.workerProfile.priceMinMinor != null || m.workerProfile.areas.length > 0) && (
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 rounded-xl bg-canvas px-3 py-2 text-sm text-ink">
+                      {m.workerProfile.headline && <span className="w-full font-medium">{m.workerProfile.headline}</span>}
+                      {(m.workerProfile.priceMinMinor != null || m.workerProfile.priceMaxMinor != null) && (
+                        <span className="inline-flex items-center gap-1 text-muted">
+                          <Wallet className="h-3.5 w-3.5" aria-hidden="true" /> {formatRange(m.workerProfile.priceMinMinor, m.workerProfile.priceMaxMinor, m.workerProfile.currency)} · {humanize(m.workerProfile.pricingMethod)}
+                        </span>
+                      )}
+                      {m.workerProfile.areas.length > 0 && (
+                        <span className="inline-flex items-center gap-1 text-muted">
+                          <MapPin className="h-3.5 w-3.5" aria-hidden="true" /> {m.workerProfile.areas.map((a) => a.location.name).join(", ")}
+                        </span>
+                      )}
                     </div>
                   )}
+
+                  <DocumentViewer items={viewerItems(m)} />
 
                   {self ? (
                     <p className="text-sm text-muted">This is your own account.</p>
@@ -170,7 +229,7 @@ export default async function ApprovalsPage({ searchParams }: PageProps<"/admin/
                       }}
                       identity={{
                         state: id,
-                        summary: idApproved ? "Approved" : docsWaiting ? `${v!.documents.length} document(s) to look at` : m.profile?.nationalIdSubmittedAt ? "ID number saved, no photos" : "Nothing uploaded",
+                        summary: idApproved ? "Approved" : docsWaiting ? `${v!.documents.length} document(s) to look at` : m.profile?.nationalIdFrontFileId ? "ID photos on their profile" : m.profile?.nationalIdSubmittedAt ? "ID number saved, no photos" : "Nothing uploaded",
                         docsWaiting,
                         docs: docsWaiting && v ? v.documents.map((d) => ({ id: d.id, label: humanize(d.kind), href: fileUrl(d.fileId) })) : [],
                       }}

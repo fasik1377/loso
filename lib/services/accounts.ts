@@ -32,6 +32,34 @@ export async function getAccountSnapshot(userId: string) {
   return { user, payment, verification, snapshot, stage: deriveAccountStage(snapshot) };
 }
 
+/**
+ * Just what the approval rules need (status, roles, fee status, latest verification status).
+ * Much cheaper than getAccountSnapshot on MongoDB, where every included relation is a separate
+ * round trip: use this for admin decisions that must be fast.
+ */
+export async function getActivationSnapshot(userId: string) {
+  const user = await db.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      status: true,
+      roles: { select: { role: true } },
+      registrationPayments: { select: { id: true, status: true }, take: 1 },
+      verifications: { orderBy: { createdAt: "desc" }, take: 1, select: { id: true, status: true } },
+    },
+  });
+  if (!user) throw notFound("Account not found.");
+  const payment = user.registrationPayments[0] ?? null;
+  const verification = user.verifications[0] ?? null;
+  const snapshot: AccountSnapshot = {
+    status: user.status,
+    roles: user.roles.map((r) => r.role),
+    payment: payment ? { status: payment.status } : null,
+    verification: verification ? { status: verification.status } : null,
+  };
+  return { user, payment, verification, snapshot };
+}
+
 // ─── Payments ────────────────────────────────────────────────────────────────
 
 /**
@@ -204,20 +232,24 @@ export async function reviewVerification(
 // ─── Activation & account control ───────────────────────────────────────────
 
 /** Activation requires BOTH a verified (or waived) payment AND approved verification. */
-export async function activateUser(actor: SessionUser, userId: string, note?: string) {
+export async function activateUser(actor: SessionUser, userId: string, note?: string, opts: { alreadyChecked?: boolean } = {}) {
   if (userId === actor.id) throw forbidden("You cannot change your own account status.");
-  const { snapshot } = await getAccountSnapshot(userId);
-  const check = canActivate(snapshot);
-  if (!check.ok) throw conflict(check.reason);
-  await db.$transaction(async (tx) => {
-    const updated = await tx.user.updateMany({
-      where: { id: userId, status: "PENDING" },
-      data: { status: "ACTIVE", activatedAt: new Date(), activatedById: actor.id, statusReason: null },
-    });
-    if (updated.count !== 1) throw conflict("Only pending accounts can be activated.");
-    await audit({ actorId: actor.id, action: "user.activate", entityType: "User", entityId: userId, metadata: { note: note ?? null } }, tx);
-    await notify({ userId, type: "ACCOUNT", title: "Your Looso account is active", body: "Welcome! You can now use all features.", link: "/dashboard" }, tx);
+  if (!opts.alreadyChecked) {
+    const check = canActivate((await getActivationSnapshot(userId)).snapshot);
+    if (!check.ok) throw conflict(check.reason);
+  }
+  // One guarded write decides it (only a PENDING account can flip, so two admins can never both
+  // activate); the audit entry and the welcome notification follow in parallel. No interactive
+  // transaction: on a slow database link it made approving take many seconds.
+  const updated = await db.user.updateMany({
+    where: { id: userId, status: "PENDING" },
+    data: { status: "ACTIVE", activatedAt: new Date(), activatedById: actor.id, statusReason: null },
   });
+  if (updated.count !== 1) throw conflict("Only pending accounts can be activated.");
+  await Promise.all([
+    audit({ actorId: actor.id, action: "user.activate", entityType: "User", entityId: userId, metadata: { note: note ?? null } }),
+    notify({ userId, type: "ACCOUNT", title: "Your Looso account is active", body: "Welcome! You can now use all features.", link: "/dashboard" }),
+  ]);
 }
 
 export async function setAccountStatus(actor: SessionUser, userId: string, action: "suspend" | "reactivate" | "reject", reason?: string) {

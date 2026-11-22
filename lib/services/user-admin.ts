@@ -11,7 +11,8 @@ import { STAFF_ROLES, userCan } from "@/lib/domain/permissions";
 import { manualProvider } from "@/lib/payments/providers";
 import { normalizePhone } from "@/lib/phone";
 import { PAYMENT_METHOD_LABELS, type PaymentMethod } from "@/lib/domain/payment-methods";
-import { activateUser, getAccountSnapshot, reviewVerification } from "./accounts";
+import { activateUser, getAccountSnapshot, getActivationSnapshot, reviewVerification } from "./accounts";
+import type { AccountSnapshot } from "@/lib/domain/account";
 import { temporaryPassword } from "./staff";
 
 
@@ -19,6 +20,15 @@ import { temporaryPassword } from "./staff";
  * Loads a member an administrator wants to act on. Nobody acts on themselves, the super admin is
  * never changed here, and other staff accounts can only be changed by the super admin.
  */
+/** Who may act on whom: never yourself or the super admin; staff accounts only by the super admin. */
+function assertManageable(actor: SessionUser, userId: string, roles: readonly string[]) {
+  if (userId === actor.id) throw forbidden("You can't do this to your own account.");
+  if (roles.includes("SUPER_ADMIN")) throw forbidden("The super admin account can't be changed here.");
+  if (roles.some((r) => (STAFF_ROLES as readonly string[]).includes(r)) && !actor.roles.includes("SUPER_ADMIN")) {
+    throw forbidden("Only the super admin can change admin accounts.");
+  }
+}
+
 async function loadTarget(actor: SessionUser, userId: string) {
   if (userId === actor.id) throw forbidden("You can't do this to your own account.");
   const target = await db.user.findUnique({ where: { id: userId }, include: { roles: true } });
@@ -215,8 +225,9 @@ export async function approveMember(
   input: { paymentMethod?: PaymentMethod; idCheckedInPerson?: boolean; note?: string },
 ): Promise<{ paymentConfirmed: boolean; identity: IdentityOutcome }> {
   if (!userCan(actor, "verifications.review")) throw forbidden("You don't have the privilege to approve accounts.");
-  await loadTarget(actor, userId);
-  const { snapshot, payment, verification } = await getAccountSnapshot(userId);
+  // One small read (MongoDB round trips are slow): status, roles, fee and identity state.
+  const { snapshot, payment, verification } = await getActivationSnapshot(userId);
+  assertManageable(actor, userId, snapshot.roles);
   if (snapshot.status !== "PENDING") throw conflict("Only accounts waiting for approval can be approved.");
 
   // Check every requirement first, so a refused approval changes nothing.
@@ -238,10 +249,15 @@ export async function approveMember(
   const identity: IdentityOutcome =
     verification?.status === "APPROVED" ? "already" : await applyIdentityCheck(actor, userId, verification, input.idCheckedInPerson ? "in_person" : "documents", input.note);
 
-  // 3. Activate.
-  const check = canActivate((await getAccountSnapshot(userId)).snapshot);
+  // 3. Activate. Steps 1 and 2 either succeeded or threw, so the new state is known without re-reading.
+  const after: AccountSnapshot = {
+    ...snapshot,
+    payment: payment ? { status: feeDue ? "VERIFIED" : payment.status } : null,
+    verification: { status: "APPROVED" },
+  };
+  const check = canActivate(after);
   if (!check.ok) throw conflict(check.reason);
-  await activateUser(actor, userId, input.note);
+  await activateUser(actor, userId, input.note, { alreadyChecked: true });
   return { paymentConfirmed, identity };
 }
 
@@ -250,7 +266,7 @@ type IdentityOutcome = "documents" | "in_person" | "already";
 async function applyIdentityCheck(
   actor: SessionUser,
   userId: string,
-  verification: Awaited<ReturnType<typeof getAccountSnapshot>>["verification"],
+  verification: { id: string; status: string } | null,
   how: "documents" | "in_person",
   note?: string,
 ): Promise<IdentityOutcome> {
@@ -262,8 +278,8 @@ async function applyIdentityCheck(
   if (verification?.status === "SUBMITTED") {
     await reviewVerification(actor, verification.id, "approve", note ? `Checked in person: ${note}` : "Identity also checked in person");
   } else {
-    await db.$transaction(async (tx) => {
-      const sub = await tx.verificationSubmission.create({
+    {
+      const sub = await db.verificationSubmission.create({
         data: {
           userId,
           status: "APPROVED",
@@ -273,8 +289,8 @@ async function applyIdentityCheck(
           reviewedAt: new Date(),
         },
       });
-      await audit({ actorId: actor.id, action: "verification.in_person", entityType: "VerificationSubmission", entityId: sub.id, metadata: { userId } }, tx);
-    });
+      await audit({ actorId: actor.id, action: "verification.in_person", entityType: "VerificationSubmission", entityId: sub.id, metadata: { userId } });
+    }
   }
   return "in_person";
 }
@@ -289,8 +305,8 @@ export async function confirmIdentity(
   input: { how: "documents" | "in_person"; note?: string },
 ): Promise<IdentityOutcome> {
   if (!userCan(actor, "verifications.review")) throw forbidden("You don't have the privilege to check identities.");
-  await loadTarget(actor, userId);
-  const { snapshot, verification } = await getAccountSnapshot(userId);
+  const { snapshot, verification } = await getActivationSnapshot(userId);
+  assertManageable(actor, userId, snapshot.roles);
   if (snapshot.status !== "PENDING") throw conflict("Only accounts waiting for approval can be checked here.");
   if (verification?.status === "APPROVED") throw conflict("Their identity is already approved.");
   return applyIdentityCheck(actor, userId, verification, input.how, input.note);

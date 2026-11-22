@@ -51,8 +51,8 @@ export function StaffAdForm({ jobs, ad }: { jobs: { value: string; label: string
           <Input name="destinationUrl" type="url" maxLength={300} placeholder="https://" defaultValue={ad?.destinationUrl ?? ""} />
         </Field>
         <div>
-          <Field label={editing ? "Replace banner image (optional)" : "Banner image (optional)"} name="image" hint="JPG, PNG or WebP, max 2 MB. Wide images (about 3:1) look best in the slider.">
-            <Input name="image" type="file" accept="image/jpeg,image/png,image/webp" />
+          <Field label={editing ? "Replace banner image (optional)" : "Banner image (optional)"} name="image" hint="JPG, PNG, WebP or iPhone HEIC, max 2 MB. Wide images (about 3:1) look best in the slider.">
+            <Input name="image" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif" />
           </Field>
           {ad?.bannerUrl && (
             <div className="mt-2 flex items-center gap-3">

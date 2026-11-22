@@ -148,14 +148,15 @@ export async function updateJob(user: SessionUser, jobId: string, d: JobData) {
   await db.$transaction([
     db.job.update({ where: { id: jobId }, data: jobFields(d) }),
     db.jobSkill.deleteMany({ where: { jobId } }),
-    db.jobSkill.createMany({ data: d.skillIds.map((skillId) => ({ jobId, skillId })) }),
+    // MongoDB rejects an empty insert: only insert when there is something.
+    ...(d.skillIds.length ? [db.jobSkill.createMany({ data: d.skillIds.map((skillId) => ({ jobId, skillId })) })] : []),
   ]);
   // Questions are only editable before anyone applied (answers reference them).
   const applied = await db.jobApplication.count({ where: { jobId } });
   if (applied === 0) {
     await db.$transaction([
       db.jobQuestion.deleteMany({ where: { jobId } }),
-      db.jobQuestion.createMany({ data: d.questions.map((prompt, i) => ({ jobId, prompt, sortOrder: i })) }),
+      ...(d.questions.length ? [db.jobQuestion.createMany({ data: d.questions.map((prompt, i) => ({ jobId, prompt, sortOrder: i })) })] : []),
     ]);
   }
 }

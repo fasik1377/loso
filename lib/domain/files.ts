@@ -39,6 +39,17 @@ export const EXTENSION: Record<AllowedMime, string> = {
   "application/pdf": "pdf",
 };
 
+/** iPhone photos: HEIC/HEIF (ISO-BMFF "ftyp" box with an HEVC image brand). Converted to JPEG on upload. */
+const HEIC_BRANDS = new Set(["heic", "heix", "hevc", "hevx", "heim", "heis", "mif1", "msf1"]);
+export function isHeic(bytes: Uint8Array): boolean {
+  if (bytes.length < 12 || String.fromCharCode(...bytes.slice(4, 8)) !== "ftyp") return false;
+  return HEIC_BRANDS.has(String.fromCharCode(...bytes.slice(8, 12)));
+}
+
+/** For <input accept>: the image types we take, including iPhone HEIC (converted to JPEG). */
+export const IMAGE_ACCEPT = "image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif";
+export const DOCUMENT_ACCEPT = "image/jpeg,image/png,image/heic,image/heif,.heic,.heif,application/pdf";
+
 /** Strip path components and control characters from a user-supplied file name. */
 export function safeFileName(name: string): string {
   const base = name.split(/[\\/]/).pop() ?? "file";

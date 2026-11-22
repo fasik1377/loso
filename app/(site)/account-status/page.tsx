@@ -3,7 +3,7 @@ import { Suspense, type ReactNode } from "react";
 import { connection } from "next/server";
 import { SitePageSkeleton } from "@/components/layout/site-page-skeleton";
 import Link from "next/link";
-import { CheckCircle2, Circle, CircleDot, ImagePlus, XCircle } from "lucide-react";
+import { BriefcaseBusiness, CheckCircle2, Circle, CircleDot, ImagePlus, XCircle } from "lucide-react";
 import { requireUserPage } from "@/lib/auth/guards";
 import { getAccountSnapshot } from "@/lib/services/accounts";
 import { getSettings } from "@/lib/settings";
@@ -16,6 +16,8 @@ import { StatusBadge } from "@/components/ui/status";
 import { PaymentForm } from "./payment-form";
 import { VerificationForm } from "./verification-form";
 import { RemoveWorkPhotoButton, WorkPhotosForm } from "./work-photos-form";
+import { WorkDetailsForm } from "./work-details-form";
+import { areaLocations, serviceCategories } from "@/lib/services/taxonomy";
 import { db } from "@/lib/db";
 import { fileUrl } from "@/lib/services/files";
 import { CompanyVerificationForm } from "@/app/employer/company/forms";
@@ -31,9 +33,23 @@ async function AccountStatusPageContent() {
   const needsDocs = requiresVerification(snapshot.roles);
   const isEmployer = snapshot.roles.includes("EMPLOYER");
   const isWorker = snapshot.roles.includes("WORKER");
-  const workPhotos = isWorker
-    ? await db.portfolioItem.findMany({ where: { worker: { userId: user.id } }, orderBy: { createdAt: "desc" }, select: { id: true, title: true, fileId: true } })
-    : [];
+  const [workPhotos, workProfile, areas, categories] = isWorker
+    ? await Promise.all([
+        db.portfolioItem.findMany({ where: { worker: { userId: user.id } }, orderBy: { createdAt: "desc" }, select: { id: true, title: true, fileId: true } }),
+        db.workerProfile.findUnique({
+          where: { userId: user.id },
+          select: {
+            headline: true, seeksJobs: true, offersServices: true, yearsExperience: true, availability: true, pricingMethod: true,
+            priceMinMinor: true, priceMaxMinor: true,
+            areas: { select: { locationId: true } },
+            services: { where: { active: true }, select: { categoryId: true, title: true }, take: 1 },
+          },
+        }),
+        areaLocations(),
+        serviceCategories(),
+      ])
+    : [[], null, [], []];
+  const major = (minor: number | null) => (minor == null ? "" : String(Math.round(minor / 100)));
   const paymentDone = payment?.status === "VERIFIED" || payment?.status === "WAIVED";
   const latestTxn = payment?.transactions[0];
   const toneMap = { neutral: "neutral", warning: "warning", success: "success", danger: "danger" } as const;
@@ -133,6 +149,34 @@ async function AccountStatusPageContent() {
                   ) : (
                     <VerificationForm />
                   ))}
+                {isWorker && workProfile && (
+                  <section aria-labelledby="work-details-title" className="space-y-3 border-t border-line pt-4">
+                    <div>
+                      <h3 id="work-details-title" className="flex items-center gap-2 font-medium text-ink">
+                        <BriefcaseBusiness className="h-4 w-4 text-brand" aria-hidden="true" /> Your work details: price and area
+                        <span className="rounded-full bg-gold-50 px-2 py-0.5 text-xs font-normal text-gold-600">Recommended</span>
+                      </h3>
+                      <p className="mt-1 text-muted">Tell customers what you do, what you charge and where you work. This appears on your public profile once you are approved.</p>
+                    </div>
+                    <WorkDetailsForm
+                      areas={areas.map((a) => ({ id: a.id, label: a.label }))}
+                      categories={categories.map((c) => ({ value: c.id, label: c.name }))}
+                      defaults={{
+                        headline: workProfile.headline ?? "",
+                        seeksJobs: workProfile.seeksJobs,
+                        offersServices: workProfile.offersServices,
+                        yearsExperience: workProfile.yearsExperience?.toString() ?? "",
+                        availability: workProfile.availability,
+                        pricingMethod: workProfile.pricingMethod,
+                        priceMin: major(workProfile.priceMinMinor),
+                        priceMax: major(workProfile.priceMaxMinor),
+                        areaIds: workProfile.areas.map((a) => a.locationId),
+                        categoryId: workProfile.services[0]?.categoryId ?? "",
+                        serviceTitle: workProfile.services[0]?.title ?? "",
+                      }}
+                    />
+                  </section>
+                )}
                 {isWorker && (
                   <section aria-labelledby="work-photos-title" className="space-y-3 border-t border-line pt-4">
                     <div>

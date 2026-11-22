@@ -29,7 +29,8 @@ const nextConfig: NextConfig = {
   },
   cacheComponents: true,
   partialPrefetching: true,
-  serverExternalPackages: ["@aws-sdk/client-s3"],
+  // heic-convert decodes iPhone photos with WebAssembly: load it from node_modules, unbundled.
+  serverExternalPackages: ["@aws-sdk/client-s3", "heic-convert", "heic-decode", "libheif-js"],
   // Prisma's runtime uses dynamic fs access, which makes the tracer include the whole project in
   // every server function. Keep static assets (served by the CDN), local uploads and dev caches out.
   outputFileTracingExcludes: {

@@ -16,8 +16,8 @@ export function CompanyForm({
     <ActionForm action={updateCompanyAction}>
       <div className="flex items-center gap-4">
         <Avatar name={defaults.name} src={defaults.logoUrl} size={64} />
-        <Field label="Logo" name="logo" hint="JPG, PNG or WebP, max 2 MB">
-          <Input name="logo" type="file" accept="image/jpeg,image/png,image/webp" />
+        <Field label="Logo" name="logo" hint="JPG, PNG, WebP or iPhone HEIC, max 2 MB">
+          <Input name="logo" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif" />
         </Field>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
@@ -55,7 +55,7 @@ export function CompanyVerificationForm() {
   return (
     <ActionForm action={submitCompanyVerificationAction}>
       <Field label="Business license / registration document" name="license" required hint="PDF or image, max 5 MB">
-        <Input name="license" type="file" accept="application/pdf,image/jpeg,image/png" required />
+        <Input name="license" type="file" accept="image/jpeg,image/png,image/heic,image/heif,.heic,.heif,application/pdf" required />
       </Field>
       <Field label="Note for the reviewer (optional)" name="note">
         <Textarea name="note" rows={2} maxLength={1000} />

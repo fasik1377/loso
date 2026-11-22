@@ -142,7 +142,7 @@ export async function updateStaffAdvertisement(
       },
     });
     await tx.advertisementPlacement.deleteMany({ where: { advertisementId: adId } });
-    await tx.advertisementPlacement.createMany({ data: d.slots.map((slot) => ({ advertisementId: adId, slot })) });
+    if (d.slots.length) await tx.advertisementPlacement.createMany({ data: d.slots.map((slot) => ({ advertisementId: adId, slot })) });
     await audit({ actorId: actor.id, action: "ad.update", entityType: "Advertisement", entityId: adId, metadata: { title: d.title } }, tx);
   });
 }

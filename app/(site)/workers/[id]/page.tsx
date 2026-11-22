@@ -5,12 +5,13 @@ import type { Metadata } from "next";
 import { summarize } from "@/lib/seo";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Clock, Languages, MapPin, MessageSquare, Navigation, Phone, Wrench } from "lucide-react";
+import { Clock, Languages, MapPin, MessageSquare, Navigation, Phone, Wrench, Images } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { canSeeContact, getPublicWorker, publicWorkerWhere } from "@/lib/services/workers";
 import { areaLocations } from "@/lib/services/taxonomy";
 import { fileUrl } from "@/lib/services/files";
+import { PhotoGallery } from "@/components/marketplace/photo-gallery";
 import { contactUserAction } from "@/lib/actions/member";
 import { formatRange } from "@/lib/money";
 import { humanize, timeAgo } from "@/lib/format";
@@ -106,6 +107,19 @@ async function WorkerProfilePageContent({ params, searchParams }: PageProps<"/wo
           </CardBody>
         </Card>
 
+        {/* Photos of past work, right under the introduction so customers see them first. */}
+        {wp.portfolio.length > 0 && (
+          <Card>
+            <CardBody>
+              <h2 className="flex items-center gap-2 font-semibold text-ink">
+                <Images className="h-5 w-5 text-brand" aria-hidden="true" /> Photos of my work <span className="text-sm font-normal text-muted">({wp.portfolio.length})</span>
+              </h2>
+              <p className="mb-3 text-xs text-muted">Tap a photo to see it full size.</p>
+              <PhotoGallery photos={wp.portfolio.map((p) => ({ id: p.id, label: p.title, href: fileUrl(p.fileId)!, group: "Work photos" }))} />
+            </CardBody>
+          </Card>
+        )}
+
         <Card>
           <CardBody>
             <h2 className="flex items-center gap-2 font-semibold text-ink"><Wrench className="h-5 w-5 text-brand" /> Services</h2>
@@ -150,23 +164,6 @@ async function WorkerProfilePageContent({ params, searchParams }: PageProps<"/wo
                   <p className="mt-1 whitespace-pre-line text-sm text-ink/90">{wp.qualifications}</p>
                 </div>
               )}
-            </CardBody>
-          </Card>
-        )}
-
-        {wp.portfolio.length > 0 && (
-          <Card>
-            <CardBody>
-              <h2 className="font-semibold text-ink">Work portfolio</h2>
-              <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
-                {wp.portfolio.map((p) => (
-                  <figure key={p.id}>
-                    {/* eslint-disable-next-line @next/next/no-img-element -- authorized file route */}
-                    <img src={fileUrl(p.fileId)!} alt={p.title} loading="lazy" className="aspect-square w-full rounded-lg border border-line object-cover" />
-                    <figcaption className="mt-1 text-xs text-muted">{p.title}</figcaption>
-                  </figure>
-                ))}
-              </div>
             </CardBody>
           </Card>
         )}

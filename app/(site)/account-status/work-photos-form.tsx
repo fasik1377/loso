@@ -8,8 +8,8 @@ export function WorkPhotosForm({ remaining }: { remaining: number }) {
   if (remaining <= 0) return <p className="text-xs text-muted">You have reached the limit of 12 work photos.</p>;
   return (
     <ActionForm action={addWorkPhotosAction} resetOnSuccess className="space-y-3 rounded-lg border border-dashed border-line p-4">
-      <Field label="Photos of your work" name="photos" hint={`JPG, PNG or WebP, max 4 MB each. Up to ${Math.min(6, remaining)} at a time.`}>
-        <Input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple />
+      <Field label="Photos of your work" name="photos" hint={`JPG, PNG, WebP or iPhone HEIC, max 4 MB each. Up to ${Math.min(4, remaining)} at a time.`}>
+        <Input name="photos" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif" multiple />
       </Field>
       <Field label="What do the photos show? (optional)" name="caption">
         <Input name="caption" maxLength={100} placeholder="e.g. Kitchen wiring I installed, a dress I sewed" />

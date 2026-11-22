@@ -7,7 +7,8 @@ import { assertUser } from "@/lib/auth/guards";
 import { rateLimit } from "@/lib/rate-limit";
 import { submitManualPayment, submitVerification } from "@/lib/services/accounts";
 import { formFile, formFiles, saveUpload } from "@/lib/services/files";
-import { manualPaymentSchema } from "@/lib/validation/schemas";
+import { formToObject, manualPaymentSchema, workerProfileSchema, workerServiceSchema } from "@/lib/validation/schemas";
+import { updateWorkerProfile, upsertWorkerService } from "@/lib/services/workers";
 import { db } from "@/lib/db";
 import type { DocumentKind } from "@/lib/generated/prisma";
 import { invalid, safeAction } from "./safe";
@@ -74,7 +75,7 @@ export async function submitCompanyVerificationAction(_: ActionResult | null, fo
 }
 
 const MAX_WORK_PHOTOS = 12;
-const MAX_PER_UPLOAD = 6;
+const MAX_PER_UPLOAD = 4; // 4 × 4 MB stays under the 17 MB server-action body limit
 
 /**
  * Optional during sign-up (Step 3): workers can add photos of their work or skills. They are saved
@@ -111,5 +112,52 @@ export async function removeWorkPhotoAction(_: ActionResult | null, form: FormDa
     revalidatePath("/account-status");
     revalidatePath("/dashboard/profile");
     return { ok: true, message: "Photo removed." };
+  });
+}
+
+/**
+ * Step 3 (sign-up): the worker's work details: what they do, price, areas and availability.
+ * Reuses the profile rules (same validation as "My profile"); fields not on this form are kept.
+ */
+export async function saveWorkDetailsAction(_: ActionResult | null, form: FormData): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await assertUser();
+    if (!user.roles.includes("WORKER") || !["PENDING", "ACTIVE"].includes(user.status)) throw new AppError("Only worker accounts can add work details.");
+    await rateLimit(`workdetails:${user.id}`, 30, 60 * 60);
+    const current = await db.workerProfile.findUnique({
+      where: { userId: user.id },
+      select: { experienceSummary: true, qualifications: true, availabilityNote: true, skills: { select: { skillId: true } } },
+    });
+    if (!current) throw new AppError("Your worker profile was not found. Please contact support.");
+    const raw = formToObject(form, ["areaIds"], ["seeksJobs", "offersServices"]);
+    const parsed = workerProfileSchema.safeParse({
+      ...raw,
+      experienceSummary: current.experienceSummary ?? "",
+      qualifications: current.qualifications ?? "",
+      availabilityNote: current.availabilityNote ?? "",
+      skillIds: current.skills.map((x) => x.skillId),
+    });
+    if (!parsed.success) return invalid(parsed.error);
+    if (!parsed.data.seeksJobs && !parsed.data.offersServices) {
+      return { ok: false, error: "Choose at least one: offering services, or looking for a job.", fieldErrors: { offersServices: ["Choose one"] } };
+    }
+    await updateWorkerProfile(user.id, parsed.data);
+
+    // Optional main service, so customers find them under that category once approved.
+    const categoryId = String(form.get("categoryId") ?? "");
+    if (categoryId && parsed.data.offersServices) {
+      const service = workerServiceSchema.safeParse({
+        categoryId,
+        title: String(form.get("serviceTitle") ?? "").trim() || parsed.data.headline || "My service",
+        pricingMethod: parsed.data.pricingMethod,
+        priceMin: raw.priceMin,
+        priceMax: raw.priceMax,
+      });
+      if (!service.success) return invalid(service.error);
+      await upsertWorkerService(user.id, service.data);
+    }
+    revalidatePath("/account-status");
+    revalidatePath("/dashboard/profile");
+    return { ok: true, message: "Work details saved. You can change them any time." };
   });
 }

@@ -220,9 +220,10 @@ export async function updateWorkerProfile(userId: string, d: z.output<typeof wor
       },
     }),
     db.workerSkill.deleteMany({ where: { workerId: wp.id } }),
-    db.workerSkill.createMany({ data: skills.map((s) => ({ workerId: wp.id, skillId: s.id })) }),
+    // MongoDB rejects an empty insert ("No documents provided to insert_many"): only insert when there is something.
+    ...(skills.length ? [db.workerSkill.createMany({ data: skills.map((s) => ({ workerId: wp.id, skillId: s.id })) })] : []),
     db.serviceArea.deleteMany({ where: { workerId: wp.id } }),
-    db.serviceArea.createMany({ data: areas.map((a) => ({ workerId: wp.id, locationId: a.id })) }),
+    ...(areas.length ? [db.serviceArea.createMany({ data: areas.map((a) => ({ workerId: wp.id, locationId: a.id })) })] : []),
   ]);
 }
 

@@ -30,8 +30,8 @@ export function ServiceRequestForm({ workerId, services, locations }: { workerId
       <Field label="Budget (ETB, optional)" name="budget">
         <Input name="budget" type="number" min={0} step={50} />
       </Field>
-      <Field label="Photos (optional, up to 4)" name="photos" hint="JPG, PNG or WebP, max 4 MB each.">
-        <Input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple />
+      <Field label="Photos (optional, up to 4)" name="photos" hint="JPG, PNG, WebP or iPhone HEIC, max 4 MB each.">
+        <Input name="photos" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif" multiple />
       </Field>
       <SubmitButton className="w-full" variant="gold" pendingText="Sending…">Send request</SubmitButton>
     </ActionForm>
