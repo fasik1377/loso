@@ -21,7 +21,6 @@ import { getSettings } from "@/lib/settings";
 import { getDictionary } from "@/lib/i18n/server";
 import { str } from "@/lib/search-params";
 import { ButtonLink, Card, CardBody, cx } from "@/components/ui/primitives";
-import { AnimatedBackdrop } from "@/components/ui/animated-backdrop";
 import { SitePageSkeleton } from "@/components/layout/site-page-skeleton";
 import { ContactForm } from "../contact/contact-form";
 
@@ -50,7 +49,6 @@ async function SupportPageContent({ searchParams }: PageProps<"/support">) {
     <>
       {/* Header band */}
       <section className="relative overflow-hidden bg-brand-deep text-white">
-        <AnimatedBackdrop />
         <div className="relative mx-auto max-w-5xl px-4 py-14 text-center sm:px-6 sm:py-16">
           <span className="mx-auto flex h-14 w-14 animate-pop-in items-center justify-center rounded-2xl bg-gold text-on-gold shadow-lg shadow-black/20">
             <LifeBuoy className="h-7 w-7" aria-hidden="true" />
@@ -149,7 +147,6 @@ async function SupportPageContent({ searchParams }: PageProps<"/support">) {
             </Card>
 
             <div className="relative overflow-hidden rounded-2xl bg-brand-deep p-5 text-white">
-              <AnimatedBackdrop sparks={false} />
               <div className="relative">
                 <ShieldAlert className="h-6 w-6 text-gold" aria-hidden="true" />
                 <h2 className="mt-3 font-semibold">{s.reportTitle}</h2>

@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, Briefcase, LifeBuoy, Search, Wrench } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
-import { AnimatedBackdrop } from "@/components/ui/animated-backdrop";
 
 export const metadata: Metadata = { title: "Page not found" };
 
@@ -17,7 +16,6 @@ const LINKS = [
 export default function NotFound() {
   return (
     <main id="main" className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-brand-deep px-4 py-16 text-center text-white">
-      <AnimatedBackdrop />
       <div className="relative">
         <Logo tone="light" size="lg" className="mx-auto" />
         <p className="mt-10 font-display text-8xl font-extrabold tracking-tight text-gold sm:text-9xl">404</p>

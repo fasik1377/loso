@@ -43,8 +43,7 @@ const FILTER_TYPES = ["FULL_TIME", "PART_TIME", "CONTRACT", "INTERNSHIP"] as con
 export function CompanyJobsBoard({ jobs, companies, t }: { jobs: BoardJob[]; companies: HiringCompany[]; t: Pro }) {
   return (
     <section className="relative overflow-hidden bg-brand-deep py-16 text-white">
-      <div aria-hidden="true" className="absolute -right-32 -top-32 h-96 w-96 rounded-full bg-gold/10 blur-3xl" />
-      <div aria-hidden="true" className="absolute -bottom-40 -left-24 h-96 w-96 rounded-full bg-teal-400/10 blur-3xl" />
+
       <div className="relative mx-auto max-w-7xl px-4 sm:px-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>

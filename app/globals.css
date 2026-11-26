@@ -254,15 +254,6 @@
   16% { transform: translate3d(0, 1.5%, 0) scale(0.98); }
   22% { transform: translate3d(0, 0, 0) scale(1); }
 }
-/* Motto: a band of warm light ripples through each word in turn. */
-@keyframes motto-shimmer {
-  0% { background-position: 100% 0; }
-  45%, 100% { background-position: 0% 0; }
-}
-@keyframes motto-float {
-  0%, 100% { transform: translate3d(0, 0, 0); }
-  50% { transform: translate3d(0, -6%, 0); }
-}
 /* A light sheen sweeps across the letters every few seconds. */
 @keyframes logo-sheen {
   0% { background-position: 100% 0; }
@@ -285,30 +276,6 @@
   to { opacity: 0; transform: translate3d(130%, -25%, 0) rotate(24deg) scale(0.9); }
 }
 
-/* ── Animated backdrops (hero, auth, CTA bands, admin banner) ── */
-@keyframes aurora-a {
-  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
-  33% { transform: translate3d(18%, 10%, 0) scale(1.18); }
-  66% { transform: translate3d(-10%, 16%, 0) scale(0.92); }
-}
-@keyframes aurora-b {
-  0%, 100% { transform: translate3d(0, 0, 0) scale(1.05); }
-  50% { transform: translate3d(-22%, -12%, 0) scale(0.86); }
-}
-@keyframes aurora-c {
-  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
-  50% { transform: translate3d(14%, -18%, 0) rotate(40deg); }
-}
-@keyframes spark-rise {
-  0% { transform: translate3d(0, 0, 0) scale(0.5); opacity: 0; }
-  12% { opacity: 1; }
-  100% { transform: translate3d(var(--dx, 0px), -320px, 0) scale(1.1); opacity: 0; }
-}
-@keyframes beam-sweep {
-  0% { transform: translateX(-80%) rotate(18deg); opacity: 0; }
-  20%, 60% { opacity: 1; }
-  100% { transform: translateX(180%) rotate(18deg); opacity: 0; }
-}
 /* Slow documentary-style zoom while a photo is on screen (direction via --kb-x / --kb-y). */
 @keyframes ken-burns {
   from {

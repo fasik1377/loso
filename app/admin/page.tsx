@@ -38,7 +38,6 @@ import { humanize, timeAgo } from "@/lib/format";
 import { Badge, Card, CardBody, cx } from "@/components/ui/primitives";
 import { StatusBadge } from "@/components/ui/status";
 import { supportWaitingCount } from "@/lib/services/messaging";
-import { AnimatedBackdrop } from "@/components/ui/animated-backdrop";
 import { Donut, StackedMonthBars } from "@/components/admin/charts";
 
 export const metadata: Metadata = { title: "Admin overview" };
@@ -148,8 +147,7 @@ export default async function AdminOverviewPage() {
   return (
     <div className="space-y-8">
       {/* Welcome banner */}
-      <section className="relative overflow-hidden rounded-3xl bg-brand-deep px-6 py-7 text-white shadow-xl shadow-brand/10 sm:px-8">
-        <AnimatedBackdrop />
+      <section className="rounded-3xl bg-brand-deep px-6 py-7 text-white sm:px-8">
         <div className="relative flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div className="animate-fade-up">
             <p className="text-sm text-white/60">{today}</p>
@@ -159,10 +157,6 @@ export default async function AdminOverviewPage() {
             <p className="mt-2 flex items-center gap-2 text-white/80">
               {attention > 0 ? (
                 <>
-                  <span className="relative flex h-2.5 w-2.5">
-                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-gold opacity-75" />
-                    <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-gold" />
-                  </span>
                   <span>
                     <strong className="text-gold">{attention}</strong> {attention === 1 ? "item needs" : "items need"} your attention.
                   </span>

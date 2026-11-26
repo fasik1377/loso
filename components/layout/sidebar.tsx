@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { AnimatedBackdrop } from "@/components/ui/animated-backdrop";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
@@ -148,7 +147,6 @@ export function Sidebar({ groups }: { groups: NavGroup[] }) {
         <Menu className="h-6 w-6" />
       </button>
       <aside className="relative hidden w-64 shrink-0 overflow-hidden bg-brand-deep px-3 py-6 lg:block">
-        <AnimatedBackdrop sparks={false} />
         <div className="relative">{nav}</div>
       </aside>
       {open && (

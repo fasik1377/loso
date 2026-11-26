@@ -41,7 +41,6 @@ import { CountUp } from "@/components/ui/count-up";
 import { AnimatedLogo } from "@/components/brand/animated-logo";
 import { JsonLd, organizationLd, websiteLd } from "@/lib/seo";
 import { NearbyWorkers } from "@/components/location/nearby-workers";
-import { AnimatedBackdrop } from "@/components/ui/animated-backdrop";
 
 /** Professional roles from companies: everything except daily labour and volunteering. */
 function professionalJobWhere(): Prisma.JobWhereInput {
@@ -142,39 +141,12 @@ async function HomePageContent() {
           <div className="relative mx-auto flex w-full max-w-7xl flex-1 flex-col justify-end px-4 pb-20 pt-16 sm:px-6 lg:pb-24">
             <div className="grid items-end gap-10 lg:grid-cols-[1fr_20rem]">
               <div>
-                <p className="inline-flex animate-fade-up items-center gap-2.5 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-medium text-white/85 ring-1 ring-white/15 backdrop-blur-sm">
-                  <span className="relative flex h-2 w-2" aria-hidden="true">
-                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-gold opacity-75" />
-                    <span className="relative inline-flex h-2 w-2 rounded-full bg-gold" />
-                  </span>
-                  {t.hero.badge}
-                </p>
-                {/* The Looso logo, animated part by part (hand, streaks, tie, letters), then the motto. */}
-                <h1 className="mt-6">
+                {/* The Looso logo, then the motto. */}
+                <h1>
                   <span className="sr-only">Looso</span>
                   <AnimatedLogo className="w-[19rem] sm:w-[28rem] xl:w-[34rem]" />
                 </h1>
-                {/* Motto: words rise in one by one, then float in a gentle wave while warm light ripples through them. */}
-                <p
-                  className="mt-4 flex flex-wrap gap-x-[0.3em] font-display text-2xl font-bold tracking-tight text-gold [filter:drop-shadow(0_4px_24px_rgb(0_0_0/0.45))] sm:text-4xl">
-                  <span className="sr-only">{t.hero.motto}</span>
-                  {t.hero.motto.split(" ").map((word, i) => (
-                    <span key={i} aria-hidden="true" className="-my-1 inline-block overflow-hidden py-1">
-                      <span
-                        className="inline-block bg-[linear-gradient(100deg,#FFB547_0%,#FFB547_40%,#FFF3DC_50%,#FFB547_60%,#FFB547_100%)] bg-[length:300%_100%] bg-[position:100%_0] bg-clip-text text-transparent"
-                        style={{
-                          animation: [
-                            `rise-in 0.8s cubic-bezier(0.2,0.8,0.2,1) ${1.2 + i * 0.14}s both`,
-                            `motto-float 3.2s ease-in-out ${2.6 + i * 0.18}s infinite`,
-                            `motto-shimmer 5s ease-in-out ${2.8 + i * 0.22}s infinite`,
-                          ].join(", "),
-                        }}
-                      >
-                        {word}
-                      </span>
-                    </span>
-                  ))}
-                </p>
+                <p className="mt-4 font-display text-2xl font-bold tracking-tight text-gold sm:text-4xl">{t.hero.motto}</p>
                 <p className="mt-4 max-w-md animate-fade-up text-lg text-white/75 [animation-delay:1.4s]">{t.hero.subtitle}</p>
                 <div className="mt-8 flex animate-fade-up flex-wrap gap-3 [animation-delay:1.5s]">
                   <ButtonLink href="/jobs" variant="gold" size="lg" className="group">
@@ -258,7 +230,6 @@ async function HomePageContent() {
 
       {/* Top rated */}
       <section className="relative overflow-hidden bg-card py-14">
-        <AnimatedBackdrop tone="light" />
         <div className="relative mx-auto max-w-7xl px-4 sm:px-6">
           <Reveal>
             <SectionHeading eyebrow={h.topEyebrow} title={h.topTitle} subtitle={h.topSubtitle} />
@@ -307,7 +278,6 @@ async function HomePageContent() {
 
       {/* Benefits */}
       <section className="relative overflow-hidden bg-card py-14">
-        <AnimatedBackdrop tone="light" sparks={false} />
         <div className="relative mx-auto grid max-w-7xl gap-6 px-4 sm:px-6 md:grid-cols-3">
           {h.benefits.map((b, i) => {
             const Icon = [ShieldCheck, Star, Lock][i] ?? ShieldCheck;
@@ -347,7 +317,6 @@ async function HomePageContent() {
       {/* CTAs */}
       <section className="mx-auto grid max-w-7xl gap-4 px-4 pb-20 sm:px-6 md:grid-cols-2">
         <div className="relative overflow-hidden rounded-3xl bg-brand-deep p-8 text-white">
-          <AnimatedBackdrop />
           <h2 className="relative text-2xl font-bold">{h.ctaWorkerTitle}</h2>
           <p className="relative mt-2 text-white/80">{h.ctaWorkerText}</p>
           <ButtonLink href="/register" variant="gold" className="relative mt-6">
@@ -355,7 +324,6 @@ async function HomePageContent() {
           </ButtonLink>
         </div>
         <div className="relative overflow-hidden rounded-3xl border border-gold bg-gold-50 p-8">
-          <AnimatedBackdrop tone="light" />
           <h2 className="relative text-2xl font-bold text-brand">{h.ctaEmployerTitle}</h2>
           <p className="relative mt-2 text-ink/80">{h.ctaEmployerText}</p>
           <ButtonLink href="/register?type=employer" className="relative mt-6">

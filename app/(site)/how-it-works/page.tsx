@@ -5,7 +5,6 @@ import { connection } from "next/server";
 import { ArrowRight, BadgeCheck, Briefcase, Building2, LifeBuoy, Lock, ShieldCheck, Star, User, type LucideIcon } from "lucide-react";
 import { getDictionary } from "@/lib/i18n/server";
 import { ButtonLink, Card } from "@/components/ui/primitives";
-import { AnimatedBackdrop } from "@/components/ui/animated-backdrop";
 import { Reveal } from "@/components/ui/reveal";
 import { SitePageSkeleton } from "@/components/layout/site-page-skeleton";
 
@@ -31,7 +30,6 @@ async function HowItWorksContent() {
     <>
       {/* Intro */}
       <section className="relative overflow-hidden bg-brand-deep text-white">
-        <AnimatedBackdrop />
         <div className="relative mx-auto max-w-4xl px-4 py-16 text-center sm:px-6 sm:py-20">
           <p className="animate-fade-up text-xs font-semibold uppercase tracking-[0.25em] text-gold">{t.nav.howItWorks}</p>
           <h1 className="mt-3 animate-fade-up font-display text-4xl font-extrabold tracking-tight [animation-delay:80ms] sm:text-6xl">{h.title}</h1>
@@ -133,7 +131,6 @@ async function HowItWorksContent() {
         {/* Questions */}
         <Reveal>
           <div className="relative overflow-hidden rounded-3xl bg-brand-deep p-8 text-white sm:p-10">
-            <AnimatedBackdrop sparks={false} />
             <div className="relative flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
               <div>
                 <h2 className="font-display text-2xl font-bold sm:text-3xl">{h.questionsTitle}</h2>

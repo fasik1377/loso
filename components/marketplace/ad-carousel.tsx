@@ -150,8 +150,7 @@ function Slide({ slide: s, active, label, t }: { slide: AdSlide; active: boolean
         <img src={s.image} alt="" draggable={false} className={cx("absolute inset-0 h-full w-full object-cover", active && "animate-ken-burns")} />
       ) : (
         <div aria-hidden="true" className={cx("absolute inset-0", s.kind === "general" ? "bg-gradient-to-br from-teal/80 via-brand-deep to-brand-deep" : "bg-gradient-to-br from-brand-deep via-brand-deep to-gold/30")}>
-          <div className="absolute -right-10 -top-16 h-64 w-64 rounded-full bg-gold/20 blur-3xl" />
-          <div className="absolute -bottom-20 left-1/3 h-56 w-56 rounded-full bg-teal/25 blur-3xl" />
+
         </div>
       )}
       <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-r from-brand-deep/95 via-brand-deep/70 to-brand-deep/10" />

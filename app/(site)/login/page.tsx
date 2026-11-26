@@ -9,7 +9,6 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { homePathFor } from "@/lib/auth/guards";
 import { str } from "@/lib/search-params";
 import { Alert, Card, CardBody } from "@/components/ui/primitives";
-import { AnimatedBackdrop } from "@/components/ui/animated-backdrop";
 import { PhotoDeck } from "@/components/marketplace/photo-deck";
 import { Logo } from "@/components/brand/logo";
 import { LoginForm } from "./login-form";
@@ -29,7 +28,6 @@ async function LoginPageContent({ searchParams }: PageProps<"/login">) {
     <div className="grid min-h-[calc(100vh-4.5rem)] lg:grid-cols-[1.05fr_1fr]">
       {/* Brand panel */}
       <section className="relative hidden overflow-hidden bg-brand-deep text-white lg:block">
-        <AnimatedBackdrop />
         <div className="relative flex h-full flex-col justify-between gap-10 px-10 py-12 xl:px-16">
           <div className="animate-fade-up">
             <Logo tone="light" size="xl" priority />
@@ -71,7 +69,6 @@ async function LoginPageContent({ searchParams }: PageProps<"/login">) {
 
       {/* Form */}
       <section className="relative flex items-center justify-center overflow-hidden px-4 py-12 sm:px-6">
-        <AnimatedBackdrop tone="light" sparks={false} />
         <div className="relative w-full max-w-md">
           <Logo size="lg" className="mb-8 lg:hidden" />
           <div className="animate-fade-up">

@@ -2,7 +2,6 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { ArrowRight, ArrowUp, BadgeCheck, LifeBuoy, Lock, Mail, MapPin, Phone } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
-import { AnimatedBackdrop } from "@/components/ui/animated-backdrop";
 import { buttonClass } from "@/components/ui/primitives";
 import { getDictionary } from "@/lib/i18n/server";
 import { getSettings } from "@/lib/settings";
@@ -50,7 +49,7 @@ async function FooterContent() {
       {/* Call to action */}
       <div className="mx-auto max-w-7xl px-4 pt-14 sm:px-6">
         <div className="group relative overflow-hidden rounded-3xl bg-gradient-to-br from-white/[0.09] to-white/[0.02] p-6 ring-1 ring-white/10 sm:p-10">
-          <div aria-hidden="true" className="absolute -right-16 -top-16 h-56 w-56 rounded-full bg-gold/20 blur-3xl transition-transform duration-700 group-hover:scale-125" />
+
           <div className="relative flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
             <div>
               <p className="font-display text-sm font-semibold uppercase tracking-[0.2em] text-gold">{f.tagline}</p>
@@ -129,19 +128,6 @@ async function FooterContent() {
         ))}
       </div>
 
-      {/* Oversized wordmark, outlined and fading into the page edge */}
-      <div aria-hidden="true" className="pointer-events-none select-none overflow-hidden">
-        <p
-          className="mx-auto -mb-[0.22em] max-w-7xl px-4 text-center font-display text-[24vw] font-extrabold leading-none tracking-[-0.05em] text-transparent sm:px-6 lg:text-[16rem]"
-          style={{
-            WebkitTextStroke: "1px rgb(255 255 255 / 0.12)",
-            maskImage: "linear-gradient(to bottom, black 30%, transparent 95%)",
-            WebkitMaskImage: "linear-gradient(to bottom, black 30%, transparent 95%)",
-          }}
-        >
-          Looso
-        </p>
-      </div>
 
       {/* Bottom bar */}
       <div className="relative border-t border-white/10 bg-black/10">
@@ -167,7 +153,6 @@ async function FooterContent() {
 export function SiteFooter() {
   return (
     <footer className="relative mt-auto overflow-hidden bg-brand-deep text-white">
-      <AnimatedBackdrop sparks={false} />
       <div aria-hidden="true" className="relative h-px bg-gradient-to-r from-transparent via-gold/60 to-transparent" />
       <div className="relative">
         <Suspense fallback={<div className="h-[40rem]" />}>
