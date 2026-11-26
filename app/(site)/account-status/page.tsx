@@ -5,7 +5,7 @@ import { SitePageSkeleton } from "@/components/layout/site-page-skeleton";
 import Link from "next/link";
 import { BriefcaseBusiness, CheckCircle2, Circle, CircleDot, ImagePlus, XCircle } from "lucide-react";
 import { requireUserPage } from "@/lib/auth/guards";
-import { getAccountSnapshot } from "@/lib/services/accounts";
+import { ensureRegistrationPayment, getAccountSnapshot } from "@/lib/services/accounts";
 import { getSettings } from "@/lib/settings";
 import { STAGE_INFO, requiresRegistrationFee, requiresVerification } from "@/lib/domain/account";
 import { formatMoney } from "@/lib/money";
@@ -27,6 +27,7 @@ export const metadata: Metadata = { title: "Account status" };
 async function AccountStatusPageContent() {
   await connection(); // live data: render per request
   const user = await requireUserPage();
+  if (user.status === "PENDING") await ensureRegistrationPayment(user.id, user.roles);
   const [{ payment, verification, snapshot, stage, user: full }, settings] = await Promise.all([getAccountSnapshot(user.id), getSettings()]);
   const info = STAGE_INFO[stage];
   const needsFee = requiresRegistrationFee(snapshot.roles);
@@ -211,6 +212,11 @@ async function AccountStatusPageContent() {
 
           <Step n={2 + (needsFee ? 1 : 0) + (needsDocs ? 1 : 0)} title="Admin approval" state={stage === "AWAITING_ACTIVATION" ? "waiting" : "todo"}>
             <p className="text-sm text-muted">{needsFee || needsDocs ? "After the checks above pass, an" : "An"} administrator reviews and approves your account. You&apos;ll get a notification as soon as it is active.</p>
+            {isEmployer && (
+              <p className="mt-2 text-sm text-muted">
+                Then, to show your jobs to workers, choose a <strong className="text-ink">job posting plan</strong>: 200 birr per month or 1,000 birr per year (under “Job posting plan” in your employer menu).
+              </p>
+            )}
           </Step>
         </ol>
       )}

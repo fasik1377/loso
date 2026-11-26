@@ -86,7 +86,7 @@ export default async function AdminPaymentsPage({ searchParams }: PageProps<"/ad
       <Alert title="Current registration fee">
         {settings.registrationFeeMinor === 0
           ? "Registration fee is currently waived (0). New registrations do not need to pay."
-          : `${formatMoney(settings.registrationFeeMinor, settings.registrationFeeCurrency)} for new worker registrations.`}{" "}
+          : `${formatMoney(settings.registrationFeeMinor, settings.registrationFeeCurrency)} for new workers, ${formatMoney(settings.employerRegistrationFeeMinor, settings.registrationFeeCurrency)} for new companies / employers.`}{" "}
         Each payment keeps the amount captured when the account was created.
       </Alert>
 

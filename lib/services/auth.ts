@@ -6,7 +6,7 @@ import { DUMMY_HASH, hashPassword, verifyPassword } from "@/lib/auth/password";
 import { generateToken, hashToken } from "@/lib/auth/tokens";
 import { normalizePhone } from "@/lib/phone";
 import { slugify } from "@/lib/format";
-import { getSettings } from "@/lib/settings";
+import { getSettings, registrationFeeFor } from "@/lib/settings";
 import { audit } from "@/lib/audit";
 import { claimLeadsForPhone } from "./leads";
 import { Prisma, type Role } from "@/lib/generated/prisma";
@@ -66,13 +66,18 @@ export async function registerUser(data: RegisterData): Promise<{ userId: string
       await tx.workerProfile.create({
         data: { userId: u.id, seeksJobs: data.seeksJobs, offersServices: data.offersServices },
       });
+    }
+
+    // Workers and companies/employers pay a one-time registration fee (each with its own amount).
+    if (data.accountType === "WORKER" || data.accountType === "EMPLOYER") {
+      const fee = registrationFeeFor(roles, settings);
       await tx.registrationPayment.create({
         data: {
           userId: u.id,
-          amountMinor: settings.registrationFeeMinor,
+          amountMinor: fee,
           currency: settings.registrationFeeCurrency,
           // A zero fee (fee disabled by the operator) is recorded as waived, not as "paid".
-          status: settings.registrationFeeMinor === 0 ? "WAIVED" : "AWAITING_PAYMENT",
+          status: fee === 0 ? "WAIVED" : "AWAITING_PAYMENT",
         },
       });
     }

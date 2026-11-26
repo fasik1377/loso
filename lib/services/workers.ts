@@ -22,7 +22,7 @@ export const workerUserSelect = {
   fullName: true,
   isDemo: true,
   createdAt: true,
-  profile: { select: { avatarFileId: true } },
+  profile: { select: { avatarFileId: true, bio: true } },
   verifications: { where: { status: "APPROVED", companyId: null }, select: { id: true }, take: 1 },
 } satisfies Prisma.UserSelect;
 
@@ -86,6 +86,7 @@ export async function searchWorkers(s: WorkerSearch, pageSize = 12) {
     user: { select: workerUserSelect },
     services: { where: { active: true }, include: { category: true }, take: 3 },
     areas: { include: { location: true }, take: 3 },
+    portfolio: { select: { title: true }, orderBy: { createdAt: "desc" }, take: 4 },
   } satisfies Prisma.WorkerProfileInclude;
   const distanceTo = (w: { latitude: number | null; longitude: number | null; shareLocation: boolean | null }) =>
     s.near && w.shareLocation && w.latitude != null && w.longitude != null ? distanceKm(s.near, { lat: w.latitude, lng: w.longitude }) : null;

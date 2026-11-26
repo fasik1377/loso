@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { canActivate, deriveAccountStage } from "@/lib/domain/account";
 import { availableActions, nextServiceRequestStatus } from "@/lib/domain/service-request";
 import { averageRating, companyReviewEligibility, reviewEligibility } from "@/lib/domain/review";
@@ -6,6 +6,7 @@ import { applicantCanWithdraw, employerCanMove, employerCanSetJobStatus, jobAcce
 import { canAssignRole, hasPermission } from "@/lib/domain/permissions";
 import { adDisplayStatus, sanitizeDestinationUrl } from "@/lib/domain/ads";
 import { isHeic, safeFileName, sniffMime } from "@/lib/domain/files";
+import { workerVisibility } from "@/lib/domain/worker-visibility";
 
 describe("account stage (payment and verification are independent)", () => {
   const worker = { status: "PENDING" as const, roles: ["WORKER" as const] };
@@ -179,18 +180,26 @@ describe("file validation", () => {
 });
 
 describe("mandatory admin verification for job seekers and employers", () => {
-  const employer = { status: "PENDING" as const, roles: ["EMPLOYER" as const], payment: null };
-  it("a new employer must upload documents and cannot be activated", () => {
+  // Companies/employers pay a one-time registration fee AND have their business licence checked.
+  const employer = { status: "PENDING" as const, roles: ["EMPLOYER" as const], payment: { status: "VERIFIED" as const } };
+  it("a new employer pays the registration fee first", () => {
+    const unpaid = { ...employer, payment: { status: "AWAITING_PAYMENT" as const }, verification: null };
+    expect(deriveAccountStage(unpaid)).toBe("PENDING_PAYMENT");
+    expect(canActivate(unpaid).ok).toBe(false);
+    expect(canActivate({ ...employer, payment: null, verification: { status: "APPROVED" } }).ok).toBe(false);
+  });
+  it("after paying, an employer must upload documents and cannot be activated", () => {
     expect(deriveAccountStage({ ...employer, verification: null })).toBe("PENDING_DOCUMENTS");
     expect(canActivate({ ...employer, verification: null }).ok).toBe(false);
   });
   it("employer documents under review", () => {
     expect(deriveAccountStage({ ...employer, verification: { status: "SUBMITTED" } })).toBe("PENDING_VERIFICATION");
   });
-  it("approved employer is activatable without a registration fee", () => {
+  it("employer with fee confirmed and licence approved is activatable", () => {
     const s = { ...employer, verification: { status: "APPROVED" as const } };
     expect(deriveAccountStage(s)).toBe("AWAITING_ACTIVATION");
     expect(canActivate(s).ok).toBe(true);
+    expect(canActivate({ ...s, payment: { status: "WAIVED" as const } }).ok).toBe(true);
   });
   it("customers need no verification", () => {
     expect(canActivate({ status: "PENDING", roles: ["CUSTOMER"], payment: null, verification: null }).ok).toBe(true);
@@ -207,5 +216,41 @@ describe("employer reviews", () => {
   });
   it("owners cannot review their own company", () => {
     expect(companyReviewEligibility({ ...app, applicantId: "o" }, "o").ok).toBe(false);
+  });
+});
+
+describe("worker visibility for customers", () => {
+  it("needs an active account, “offers services” and saved National ID", () => {
+    const now = new Date();
+    expect(workerVisibility({ status: "ACTIVE", offersServices: true, nationalIdSubmittedAt: now })).toEqual({ visible: true, gaps: [] });
+    // e.g. approved, ID saved, but registered as job seeker only
+    expect(workerVisibility({ status: "ACTIVE", offersServices: false, nationalIdSubmittedAt: now })).toEqual({ visible: false, gaps: ["not_offering_services"] });
+    expect(workerVisibility({ status: "PENDING", offersServices: true, nationalIdSubmittedAt: null }).gaps).toEqual(["not_active", "no_national_id"]);
+  });
+});
+
+describe("worker title", () => {
+  it("uses the best information the worker gave", async () => {
+    const { workerTitle, occupationFromBio } = await import("@/lib/domain/worker-title");
+    const bio = "I am a passionate and professional Makeup Artist with over 3 years of experience, beginning my career in Addis Ababa.";
+    expect(occupationFromBio(bio)).toBe("Makeup Artist");
+    expect(occupationFromBio("I'm a Tailor. I sew dresses.")).toBe("Tailor");
+    expect(occupationFromBio("I am an experienced builder")).toBeNull();
+    expect(workerTitle({ headline: "Electrician: wiring", bio })).toBe("Electrician: wiring");
+    expect(workerTitle({ services: [{ title: "House painting", category: { name: "Painting" } }], bio })).toBe("House painting");
+    expect(workerTitle({ bio, portfolio: [{ title: "Makeup" }] })).toBe("Makeup Artist");
+    expect(workerTitle({ portfolio: [{ title: "Makeup" }, { title: "Makeup" }, { title: "Bridal look" }] })).toBe("Makeup");
+    expect(workerTitle({ portfolio: [{ title: "Work photo" }] })).toBe("Service provider");
+  });
+});
+
+describe("database retry", () => {
+  it("retries only dropped-connection errors", async () => {
+    vi.stubEnv("DATABASE_URL", "mongodb://localhost/test");
+    const { isTransientDbError } = await import("@/lib/db");
+    expect(isTransientDbError(new Error("Kind: I/O error: No such host is known. (os error 11001)"))).toBe(true);
+    expect(isTransientDbError(new Error("Server selection timeout: No available servers. Topology: ReplicaSetNoPrimary"))).toBe(true);
+    expect(isTransientDbError(new Error("An existing connection was forcibly closed by the remote host"))).toBe(true);
+    expect(isTransientDbError(new Error("Unique constraint failed on the fields: (`phone`)"))).toBe(false);
   });
 });

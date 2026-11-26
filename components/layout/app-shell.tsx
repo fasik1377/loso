@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { KeyRound } from "lucide-react";
 import { Suspense, type ReactNode } from "react";
 import { Logo } from "@/components/brand/logo";
 import { Skeleton } from "@/components/ui/primitives";
@@ -25,7 +26,16 @@ async function Shell({ children }: { children: ReactNode }) {
         <div className="flex items-center gap-3 text-sm">
           <Link href="/" className="hidden text-muted hover:text-ink sm:inline">Back to site</Link>
           <ThemeToggle labels={t.theme} />
-          <span className="hidden font-medium text-ink sm:inline">{user.fullName}</span>
+          <Link
+            href={user.permissions.includes("admin.access") ? "/admin/account" : "/dashboard/settings"}
+            className="hidden items-center gap-1.5 font-medium text-ink hover:text-brand sm:inline-flex"
+            title="Change password and account security"
+          >
+            {user.fullName}
+            <span className="inline-flex items-center gap-1 rounded-md bg-canvas px-1.5 py-0.5 text-xs font-normal text-muted">
+              <KeyRound className="h-3 w-3" aria-hidden="true" /> Change password
+            </span>
+          </Link>
           <form action={logoutAction}>
             <button className="rounded-lg border border-line px-3 py-1.5 text-muted hover:text-ink">Sign out</button>
           </form>

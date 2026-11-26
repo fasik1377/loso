@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
+import type { SessionUser } from "@/lib/auth/session";
 import { connection } from "next/server";
 import Link from "next/link";
 import {
@@ -12,14 +13,18 @@ import {
   Briefcase,
   Building2,
   CheckCircle2,
-  ClipboardList,
-  Clock,
   CreditCard,
   Flag,
   FileCheck2,
   Headphones,
   Megaphone,
   PlusCircle,
+  Receipt,
+  ScrollText,
+  Settings,
+  Star,
+  Tags,
+  Wrench,
   ShieldCheck,
   UserCheck,
   UserPlus,
@@ -30,10 +35,11 @@ import { userCan, type Permission } from "@/lib/domain/permissions";
 import { db } from "@/lib/db";
 import { formatMoney } from "@/lib/money";
 import { humanize, timeAgo } from "@/lib/format";
-import { Badge, ButtonLink, Card, CardBody, cx } from "@/components/ui/primitives";
+import { Badge, Card, CardBody, cx } from "@/components/ui/primitives";
 import { StatusBadge } from "@/components/ui/status";
 import { supportWaitingCount } from "@/lib/services/messaging";
 import { AnimatedBackdrop } from "@/components/ui/animated-backdrop";
+import { Donut, StackedMonthBars } from "@/components/admin/charts";
 
 export const metadata: Metadata = { title: "Admin overview" };
 
@@ -53,93 +59,35 @@ export default async function AdminOverviewPage() {
   const can = (p: Permission) => userCan(viewer, p);
 
   const now = new Date();
-  const weekAgo = new Date(now.getTime() - 7 * DAY_MS);
-  const twoWeeksAgo = new Date(now.getTime() - 14 * DAY_MS);
-  const chartStart = new Date(now.getTime() - (CHART_DAYS - 1) * DAY_MS);
-  chartStart.setUTCHours(0, 0, 0, 0);
 
-  const [
-    usersByStatus,
-    roleCounts,
-    totalUsers,
-    newThisWeek,
-    newLastWeek,
-    recentSignups,
-    pendingPayments,
-    pendingUserVerifications,
-    pendingCompanyVerifications,
-    openReports,
-    publishedJobs,
-    jobsThisWeek,
-    pendingJobs,
-    requestsByStatus,
-    revenue,
-    pendingAds,
-    approvedCompanies,
-    pendingUsers,
-    latestUsers,
-    activity,
-    supportWaiting,
-  ] = await Promise.all([
-    db.user.groupBy({ by: ["status"], _count: true }),
-    db.userRole.groupBy({ by: ["role"], _count: true }),
-    db.user.count(),
-    db.user.count({ where: { createdAt: { gte: weekAgo } } }),
-    db.user.count({ where: { createdAt: { gte: twoWeeksAgo, lt: weekAgo } } }),
-    db.user.findMany({ where: { createdAt: { gte: chartStart } }, select: { createdAt: true }, take: 10_000 }),
-    db.registrationPayment.count({ where: { status: "UNDER_REVIEW" } }),
-    db.verificationSubmission.count({ where: { status: "SUBMITTED", companyId: null } }),
-    db.verificationSubmission.count({ where: { status: "SUBMITTED", companyId: { not: null } } }),
-    db.report.count({ where: { status: { in: ["OPEN", "IN_REVIEW"] } } }),
-    db.job.count({ where: { status: "PUBLISHED" } }),
-    db.job.count({ where: { status: "PUBLISHED", publishedAt: { gte: weekAgo } } }),
-    db.job.count({ where: { status: "PENDING_REVIEW" } }),
-    db.serviceRequest.groupBy({ by: ["status"], _count: true }),
-    db.paymentTransaction.aggregate({ where: { status: "SUCCEEDED", purpose: "REGISTRATION" }, _sum: { amountMinor: true } }),
-    db.advertisement.count({ where: { status: "PENDING" } }),
-    db.company.count({ where: { status: "APPROVED" } }),
-    // Every pending account; the exact approval rule (canActivate) is applied below.
-    db.user.findMany({
-      where: { status: "PENDING" },
-      select: {
-        id: true,
-        fullName: true,
-        phone: true,
-        createdAt: true,
-        roles: { select: { role: true } },
-        registrationPayments: { select: { status: true } },
-        verifications: { orderBy: { createdAt: "desc" }, take: 1, select: { status: true, reviewedAt: true } },
-      },
-      orderBy: { createdAt: "asc" },
-      take: 200,
-    }),
-    db.user.findMany({
-      orderBy: { createdAt: "desc" },
-      take: 6,
-      select: { id: true, fullName: true, status: true, createdAt: true, roles: { select: { role: true } } },
-    }),
-    can("audit.view")
-      ? db.auditLog.findMany({ orderBy: { createdAt: "desc" }, take: 8, select: { id: true, action: true, entityType: true, createdAt: true, actor: { select: { fullName: true } } } })
+  // Only what the to-do tiles need: shown first. Statistics and charts stream in below.
+  const [pendingPayments, pendingUserVerifications, pendingCompanyVerifications, openReports, pendingJobs, pendingAds, pendingUsers, supportWaiting, pendingJobPlans] = await Promise.all([
+    can("payments.review") ? db.registrationPayment.count({ where: { status: "UNDER_REVIEW" } }) : Promise.resolve(0),
+    can("verifications.review") ? db.verificationSubmission.count({ where: { status: "SUBMITTED", companyId: null } }) : Promise.resolve(0),
+    can("verifications.review") ? db.verificationSubmission.count({ where: { status: "SUBMITTED", companyId: { not: null } } }) : Promise.resolve(0),
+    can("reports.handle") ? db.report.count({ where: { status: { in: ["OPEN", "IN_REVIEW"] } } }) : Promise.resolve(0),
+    can("content.moderate") ? db.job.count({ where: { status: "PENDING_REVIEW" } }) : Promise.resolve(0),
+    can("ads.manage") ? db.advertisement.count({ where: { status: "PENDING" } }) : Promise.resolve(0),
+    can("verifications.review")
+      ? db.user.findMany({
+          where: { status: "PENDING" },
+          select: {
+            id: true,
+            fullName: true,
+            phone: true,
+            createdAt: true,
+            roles: { select: { role: true } },
+            registrationPayments: { select: { status: true } },
+            verifications: { orderBy: { createdAt: "desc" }, take: 1, select: { status: true } },
+          },
+          orderBy: { createdAt: "asc" },
+          take: 200,
+        })
       : Promise.resolve([]),
     can("support.chat") ? supportWaitingCount() : Promise.resolve(0),
+    can("payments.review") ? db.jobPostingPlan.count({ where: { status: "UNDER_REVIEW" } }) : Promise.resolve(0),
   ]);
 
-  const byStatus = (s: string) => usersByStatus.find((r) => r.status === s)?._count ?? 0;
-  const byRole = (r: string) => roleCounts.find((x) => x.role === r)?._count ?? 0;
-  const requests = (s: string) => requestsByStatus.find((r) => r.status === s)?._count ?? 0;
-
-
-  // Sign-ups per day (market time zone) for the last two weeks.
-  const dayKey = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" });
-  const dayLabel = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, day: "numeric", month: "short" });
-  const counts = new Map<string, number>();
-  for (const u of recentSignups) counts.set(dayKey.format(u.createdAt), (counts.get(dayKey.format(u.createdAt)) ?? 0) + 1);
-  const days = Array.from({ length: CHART_DAYS }, (_, i) => {
-    const d = new Date(now.getTime() - (CHART_DAYS - 1 - i) * DAY_MS);
-    return { key: dayKey.format(d), label: dayLabel.format(d), value: counts.get(dayKey.format(d)) ?? 0 };
-  });
-
-  const pendingJobPlans = can("payments.review") ? await db.jobPostingPlan.count({ where: { status: "UNDER_REVIEW" } }) : 0;
   const queues: { href: string; label: string; count: number; perm: Permission; icon: ReactNode }[] = [
     { href: "/admin/support", label: "Support chats waiting", count: supportWaiting, perm: "support.chat", icon: <Headphones className="h-5 w-5" /> },
     { href: "/admin/approvals", label: "New members waiting", count: pendingUsers.length, perm: "verifications.review", icon: <UserCheck className="h-5 w-5" /> },
@@ -152,11 +100,41 @@ export default async function AdminOverviewPage() {
     { href: "/admin/advertisements?status=PENDING", label: "Pending ads", count: pendingAds, perm: "ads.manage", icon: <Megaphone className="h-5 w-5" /> },
   ];
   const visibleQueues = queues.filter((q) => can(q.perm));
-  const busyQueues = visibleQueues.filter((q) => q.count > 0);
   const attention = visibleQueues.reduce((n, q) => n + q.count, 0);
+
+  type Tile = { href: string; title: string; description: string; count: number; perm: Permission; icon: ReactNode; doneText: string };
+  const approveTiles = (
+    [
+      { href: "/admin/approvals", title: "New members", description: "Approve or deny new workers and employers.", count: pendingUsers.length, perm: "verifications.review", icon: <UserCheck className="h-5 w-5" />, doneText: "Nobody waiting" },
+      { href: "/admin/payments", title: "Registration fees", description: "Confirm workers' (200 birr) and companies' (500 birr) fees, cash or transfer.", count: pendingPayments, perm: "payments.review", icon: <CreditCard className="h-5 w-5" />, doneText: "No fees to confirm" },
+      { href: "/admin/job-plans", title: "Company job plans", description: "Confirm company payments so their jobs go live.", count: pendingJobPlans, perm: "payments.review", icon: <Receipt className="h-5 w-5" />, doneText: "No payments waiting" },
+      { href: "/admin/verifications", title: "ID & company documents", description: "Check uploaded IDs and business licences.", count: pendingUserVerifications + pendingCompanyVerifications, perm: "verifications.review", icon: <FileCheck2 className="h-5 w-5" />, doneText: "No documents waiting" },
+    ] satisfies Tile[]
+  ).filter((t) => can(t.perm));
+  const helpTiles = (
+    [
+      { href: "/admin/support", title: "Support chats", description: "Members waiting for an answer.", count: supportWaiting, perm: "support.chat", icon: <Headphones className="h-5 w-5" />, doneText: "Nobody waiting" },
+      { href: "/admin/reports", title: "Reports", description: "Problems members reported about people or content.", count: openReports, perm: "reports.handle", icon: <Flag className="h-5 w-5" />, doneText: "No open reports" },
+    ] satisfies Tile[]
+  ).filter((t) => can(t.perm));
+  const manageLinks = (
+    [
+      { href: "/admin/users", label: "All users", description: "Find or add members; ban, change password, list for customers.", perm: "users.view", icon: <Users className="h-5 w-5" /> },
+      { href: "/admin/jobs", label: "Jobs & companies", description: "Review, hide or remove job posts and companies.", perm: "content.moderate", icon: <Briefcase className="h-5 w-5" />, count: pendingJobs },
+      { href: "/admin/jobs/new", label: "Post a job", description: "Publish a vacancy for an employer.", perm: "jobs.post", icon: <PlusCircle className="h-5 w-5" /> },
+      { href: "/admin/services", label: "Services", description: "Service providers and service requests.", perm: "content.moderate", icon: <Wrench className="h-5 w-5" /> },
+      { href: "/admin/reviews", label: "Reviews", description: "Hide unfair or abusive reviews.", perm: "content.moderate", icon: <Star className="h-5 w-5" /> },
+      { href: "/admin/advertisements", label: "Advertisements", description: "Create and approve paid placements.", perm: "ads.manage", icon: <Megaphone className="h-5 w-5" />, count: pendingAds },
+      { href: "/admin/categories", label: "Categories & locations", description: "Service types, job categories and Hawassa areas.", perm: "taxonomy.manage", icon: <Tags className="h-5 w-5" /> },
+      { href: "/admin/settings", label: "Platform settings", description: "Fees, payment instructions and site options.", perm: "settings.manage", icon: <Settings className="h-5 w-5" /> },
+      { href: "/admin/staff", label: "Admins & access", description: "Add admins and choose what each one can do.", perm: "roles.manage", icon: <ShieldCheck className="h-5 w-5" /> },
+      { href: "/admin/audit-logs", label: "Audit log", description: "Who did what, and when.", perm: "audit.view", icon: <ScrollText className="h-5 w-5" /> },
+    ] as { href: string; label: string; description: string; perm: Permission; icon: ReactNode; count?: number }[]
+  ).filter((m) => can(m.perm));
 
   const quickActions = [
     { href: "/admin/approvals", label: "New members", perm: "verifications.review" as Permission, icon: <UserCheck className="h-4 w-4" /> },
+    { href: "/admin/users?add=1#add-member", label: "Add a member", perm: "roles.manage" as Permission, icon: <UserPlus className="h-4 w-4" /> },
     { href: "/admin/jobs/new", label: "Post a job", perm: "jobs.post" as Permission, icon: <PlusCircle className="h-4 w-4" /> },
     { href: "/admin/advertisements", label: "Create an ad", perm: "ads.manage" as Permission, icon: <Megaphone className="h-4 w-4" /> },
     { href: "/admin/settings", label: "Settings", perm: "settings.manage" as Permission, icon: <ShieldCheck className="h-4 w-4" /> },
@@ -166,8 +144,6 @@ export default async function AdminOverviewPage() {
   const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
   const firstName = viewer.fullName.split(" ")[0] ?? viewer.fullName;
   const today = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(now);
-  const memberTotal = MEMBER_ROLES.reduce((n, r) => n + byRole(r.role), 0);
-  const requestTotal = SERVICE_STATUSES.reduce((n, s) => n + requests(s), 0);
 
   return (
     <div className="space-y-8">
@@ -217,82 +193,177 @@ export default async function AdminOverviewPage() {
         </div>
       </section>
 
-      {/* New members: the most common job, first */}
-      {can("verifications.review") && (
-        <section aria-labelledby="new-members-title" className="rounded-3xl border-2 border-gold/50 bg-card p-5 shadow-sm sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 id="new-members-title" className="flex items-center gap-2 text-xl font-bold text-ink">
-                <UserCheck className="h-5 w-5 text-gold-600" aria-hidden="true" /> New members waiting for you
-                <Badge tone={pendingUsers.length ? "warning" : "success"}>{pendingUsers.length}</Badge>
-              </h2>
-              <p className="text-sm text-muted">Confirm their fee (cash or transfer), check their ID, then approve or deny.</p>
-            </div>
-            <ButtonLink href="/admin/approvals" variant="primary">
-              Open New members <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </ButtonLink>
+      {/* 1. Approve & confirm: everything that needs an admin decision, always in the same place. */}
+      {approveTiles.length > 0 && (
+        <section aria-labelledby="approve-title">
+          <SectionHead n={1} id="approve-title" title="Approve & confirm" description="People and payments waiting for your decision. Tap a card to open it." />
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {approveTiles.map((t, i) => (
+              <TaskTile key={t.href} {...t} delay={i * 60} />
+            ))}
           </div>
-          {pendingUsers.length === 0 ? (
-            <p className="mt-4 flex items-center gap-2 text-sm text-success"><CheckCircle2 className="h-4 w-4" aria-hidden="true" /> Nobody is waiting. 🎉</p>
-          ) : (
-            <ul className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-              {[...pendingUsers].reverse().slice(0, 4).map((u, i) => {
-                const pay = u.registrationPayments[0]?.status;
-                const paid = !u.roles.some((r) => r.role === "WORKER") || !pay || pay === "VERIFIED" || pay === "WAIVED";
-                const idOk = u.verifications[0]?.status === "APPROVED";
-                return (
-                  <li key={u.id} style={{ animationDelay: `${i * 60}ms` }} className="animate-fade-up">
-                    <Link href={`/admin/approvals?q=${encodeURIComponent(u.phone)}`} className="flex items-center gap-3 rounded-2xl border border-line p-3 transition-all hover:-translate-y-0.5 hover:border-brand hover:shadow-md">
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-50 text-sm font-bold text-brand" aria-hidden="true">
-                        {u.fullName.split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase()}
-                      </span>
-                      <span className="min-w-0">
-                        <span className="block truncate font-semibold text-ink">{u.fullName}</span>
-                        <span className="block truncate text-xs text-muted">{u.roles.map((r) => humanize(r.role)).join(", ")} · {timeAgo(u.createdAt, now)}</span>
-                        <span className="mt-1 flex gap-1">
-                          <Badge tone={paid ? "success" : "warning"}>{paid ? "Fee ✓" : "Fee"}</Badge>
-                          <Badge tone={idOk ? "success" : "warning"}>{idOk ? "ID ✓" : "ID"}</Badge>
+          {can("verifications.review") && pendingUsers.length > 0 && (
+            <div className="mt-3 rounded-2xl border border-line bg-card p-4">
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">Newest people waiting</p>
+              <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+                {[...pendingUsers].reverse().slice(0, 4).map((u) => {
+                  const pay = u.registrationPayments[0]?.status;
+                  const paid = !u.roles.some((r) => r.role === "WORKER") || !pay || pay === "VERIFIED" || pay === "WAIVED";
+                  const idOk = u.verifications[0]?.status === "APPROVED";
+                  return (
+                    <li key={u.id}>
+                      <Link href={`/admin/approvals?q=${encodeURIComponent(u.phone)}`} className="flex items-center gap-3 rounded-xl border border-line p-2.5 transition-all hover:border-brand hover:shadow-sm">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-50 text-xs font-bold text-brand" aria-hidden="true">
+                          {u.fullName.split(" ").map((x) => x[0]).slice(0, 2).join("").toUpperCase()}
                         </span>
-                      </span>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
+                        <span className="min-w-0">
+                          <span className="block truncate text-sm font-semibold text-ink">{u.fullName}</span>
+                          <span className="block truncate text-xs text-muted">
+                            {u.roles.map((r) => humanize(r.role)).join(", ")} · {timeAgo(u.createdAt, now)}
+                          </span>
+                          <span className="mt-1 flex gap-1">
+                            <Badge tone={paid ? "success" : "warning"}>{paid ? "Fee ✓" : "Fee"}</Badge>
+                            <Badge tone={idOk ? "success" : "warning"}>{idOk ? "ID ✓" : "ID"}</Badge>
+                          </span>
+                        </span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
           )}
         </section>
       )}
 
-      {/* Other things waiting: only the ones that need action */}
-      {visibleQueues.length > 0 && (
-        <section>
-          <Heading icon={<ClipboardList className="h-4 w-4" />} title="Your to-do list" description={busyQueues.length ? "Tap a card to deal with it." : undefined} />
-          {busyQueues.length === 0 ? (
-            <p className="flex items-center gap-2 rounded-2xl border border-success/30 bg-success/5 px-4 py-3 text-sm text-success">
-              <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> Everything is done. Nothing else needs you right now.
-            </p>
-          ) : (
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              {busyQueues.map((q, i) => (
-                <Link
-                  key={q.href}
-                  href={q.href}
-                  style={{ animationDelay: `${i * 60}ms` }}
-                  className="group relative animate-fade-up overflow-hidden rounded-2xl border border-gold/50 bg-card p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"
-                >
-                  <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1 bg-gold" />
-                  <span className="inline-flex rounded-xl bg-gold-50 p-2.5 text-gold-600" aria-hidden="true">{q.icon}</span>
-                  <p className="mt-3 text-3xl font-bold text-ink">{q.count}</p>
-                  <p className="text-sm text-muted">{q.label}</p>
-                  <p className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-brand">
-                    Open <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" aria-hidden="true" />
-                  </p>
-                </Link>
-              ))}
-            </div>
-          )}
+      {/* 2. Help members */}
+      {helpTiles.length > 0 && (
+        <section aria-labelledby="help-title">
+          <SectionHead n={2} id="help-title" title="Help members" description="Questions and problems from members." />
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {helpTiles.map((t, i) => (
+              <TaskTile key={t.href} {...t} delay={i * 60} />
+            ))}
+          </div>
         </section>
       )}
+
+      {/* 3. Manage: everyday management, separate from approvals */}
+      {manageLinks.length > 0 && (
+        <section aria-labelledby="manage-title">
+          <SectionHead n={3} id="manage-title" title="Manage Looso" description="Find a member, change content and set up the site." />
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {manageLinks.map((m) => (
+              <Link key={m.href} href={m.href} className="group flex items-start gap-3 rounded-2xl border border-line bg-card p-4 transition-all hover:-translate-y-0.5 hover:border-brand/50 hover:shadow-md">
+                <span className="rounded-xl bg-brand-50 p-2.5 text-brand transition-colors group-hover:bg-brand group-hover:text-on-brand" aria-hidden="true">
+                  {m.icon}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-2 font-semibold text-ink">
+                    {m.label}
+                    {m.count ? <Badge tone="warning">{m.count}</Badge> : null}
+                  </span>
+                  <span className="block text-sm text-muted">{m.description}</span>
+                </span>
+                <ArrowRight className="mt-1 h-4 w-4 shrink-0 text-muted transition-transform group-hover:translate-x-1 group-hover:text-brand" aria-hidden="true" />
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <h2 className="border-t border-line pt-6 text-lg font-bold text-ink">How Looso is doing</h2>
+      <Suspense fallback={<AnalyticsSkeleton />}>
+        <Analytics viewer={viewer} />
+      </Suspense>
+    </div>
+  );
+}
+
+/* ───────────── Small presentational pieces ───────────── */
+
+/** Statistics and charts: loaded after the to-do tiles, so the page is usable straight away. */
+async function Analytics({ viewer }: { viewer: SessionUser }) {
+  const can = (p: Permission) => userCan(viewer, p);
+  const now = new Date();
+  const weekAgo = new Date(now.getTime() - 7 * DAY_MS);
+  const twoWeeksAgo = new Date(now.getTime() - 14 * DAY_MS);
+  const chartStart = new Date(now.getTime() - (CHART_DAYS - 1) * DAY_MS);
+  chartStart.setUTCHours(0, 0, 0, 0);
+  // One round of parallel reads. If the database link drops, show a short note instead of breaking the page.
+  const MONTHS = 6;
+  const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - (MONTHS - 1), 1));
+  const seeMoney = can("payments.review");
+  const data = await Promise.all([
+    db.user.groupBy({ by: ["status"], _count: true }),
+    db.userRole.groupBy({ by: ["role"], _count: true }),
+    db.user.count(),
+    db.user.count({ where: { createdAt: { gte: weekAgo } } }),
+    db.user.count({ where: { createdAt: { gte: twoWeeksAgo, lt: weekAgo } } }),
+    db.user.findMany({ where: { createdAt: { gte: chartStart } }, select: { createdAt: true }, take: 10_000 }),
+    db.job.count({ where: { status: "PUBLISHED" } }),
+    db.job.count({ where: { status: "PUBLISHED", publishedAt: { gte: weekAgo } } }),
+    db.serviceRequest.groupBy({ by: ["status"], _count: true }),
+    db.paymentTransaction.aggregate({ where: { status: "SUCCEEDED", purpose: "REGISTRATION" }, _sum: { amountMinor: true } }),
+    db.company.count({ where: { status: "APPROVED" } }),
+    db.user.findMany({ orderBy: { createdAt: "desc" }, take: 6, select: { id: true, fullName: true, status: true, createdAt: true, roles: { select: { role: true } } } }),
+    can("audit.view")
+      ? db.auditLog.findMany({ orderBy: { createdAt: "desc" }, take: 8, select: { id: true, action: true, entityType: true, createdAt: true, actor: { select: { fullName: true } } } })
+      : Promise.resolve([]),
+    seeMoney ? db.registrationPayment.groupBy({ by: ["status"], _count: true }) : Promise.resolve([]),
+    seeMoney
+      ? db.paymentTransaction.findMany({ where: { status: "SUCCEEDED", purpose: "REGISTRATION", createdAt: { gte: monthStart } }, select: { amountMinor: true, verifiedAt: true, createdAt: true }, take: 10_000 })
+      : Promise.resolve([]),
+    seeMoney ? db.jobPostingPlan.findMany({ where: { status: "ACTIVE", reviewedAt: { gte: monthStart } }, select: { amountMinor: true, reviewedAt: true }, take: 10_000 }) : Promise.resolve([]),
+    db.job.groupBy({ by: ["status"], _count: true }),
+  ]).catch((e: unknown) => {
+    console.error("[admin] statistics could not load:", e instanceof Error ? e.message.slice(0, 200) : e);
+    return null;
+  });
+  if (!data) {
+    return (
+      <p className="rounded-2xl border border-gold/50 bg-gold-50 px-4 py-3 text-sm text-ink">
+        The statistics could not load right now (the connection to the database dropped). Your to-do list above is up to date.{" "}
+        <a href="/admin" className="font-semibold text-brand underline">Try again</a>
+      </p>
+    );
+  }
+  const [usersByStatus, roleCounts, totalUsers, newThisWeek, newLastWeek, recentSignups, publishedJobs, jobsThisWeek, requestsByStatus, revenue, approvedCompanies, latestUsers, activity, feeByStatus, feeTxns, planRows, jobsByStatus] = data;
+
+  // Charts: fees by status, money received per month (last 6 months), job posts by status.
+  const monthKey = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit" });
+  const monthLabel = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, month: "short", year: "2-digit" });
+  const fee = (st: string[]) => feeByStatus.filter((r) => st.includes(r.status)).reduce((n, r) => n + r._count, 0);
+  const jobsIn = (st: string[]) => jobsByStatus.filter((r) => st.includes(r.status)).reduce((n, r) => n + r._count, 0);
+  const monthList = Array.from({ length: MONTHS }, (_, i) => new Date(Date.UTC(monthStart.getUTCFullYear(), monthStart.getUTCMonth() + i, 15)));
+  const moneyByMonth = new Map(monthList.map((d) => [monthKey.format(d), [0, 0]]));
+  const addMoney = (when: Date, series: 0 | 1, amount: number) => {
+    const bucket = moneyByMonth.get(monthKey.format(when));
+    if (bucket) bucket[series] += amount;
+  };
+  for (const t of feeTxns) addMoney(t.verifiedAt ?? t.createdAt, 0, t.amountMinor);
+  for (const pl of planRows) if (pl.reviewedAt) addMoney(pl.reviewedAt, 1, pl.amountMinor);
+  const moneyMonths = monthList.map((d) => ({ label: monthLabel.format(d), values: moneyByMonth.get(monthKey.format(d)) ?? [0, 0] }));
+  const moneyTotal = moneyMonths.reduce((n, m) => n + m.values[0]! + m.values[1]!, 0);
+
+  const byStatus = (st: string) => usersByStatus.find((r) => r.status === st)?._count ?? 0;
+  const byRole = (r: string) => roleCounts.find((x) => x.role === r)?._count ?? 0;
+  const requests = (st: string) => requestsByStatus.find((r) => r.status === st)?._count ?? 0;
+
+  // Sign-ups per day (market time zone) for the last two weeks.
+  const dayKey = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" });
+  const dayLabel = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, day: "numeric", month: "short" });
+  const counts = new Map<string, number>();
+  for (const u of recentSignups) counts.set(dayKey.format(u.createdAt), (counts.get(dayKey.format(u.createdAt)) ?? 0) + 1);
+  const days = Array.from({ length: CHART_DAYS }, (_, i) => {
+    const d = new Date(now.getTime() - (CHART_DAYS - 1 - i) * DAY_MS);
+    return { key: dayKey.format(d), label: dayLabel.format(d), value: counts.get(dayKey.format(d)) ?? 0 };
+  });
+
+  const memberTotal = MEMBER_ROLES.reduce((n, r) => n + byRole(r.role), 0);
+  const requestTotal = SERVICE_STATUSES.reduce((n, st) => n + requests(st), 0);
+  return (
+    <>
 
       {/* Key numbers */}
       <section aria-label="Key numbers" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -337,12 +408,66 @@ export default async function AdminOverviewPage() {
         <Card>
           <CardBody>
             <ChartHeader title="Members by role" subtitle="An account can hold more than one role" total={memberTotal} />
-            <HBars rows={MEMBER_ROLES.map((r) => ({ label: r.label, value: byRole(r.role) }))} />
-            <div className="mt-6 grid grid-cols-3 gap-2 border-t border-line pt-4 text-center">
-              <MiniStat label="Pending" value={byStatus("PENDING")} icon={<Clock className="h-3.5 w-3.5" />} />
-              <MiniStat label="Active" value={byStatus("ACTIVE")} icon={<CheckCircle2 className="h-3.5 w-3.5" />} />
-              <MiniStat label="Suspended" value={byStatus("SUSPENDED")} icon={<Flag className="h-3.5 w-3.5" />} />
-            </div>
+            <Donut centerLabel="members" rows={MEMBER_ROLES.map((r) => ({ label: r.label, value: byRole(r.role) }))} />
+          </CardBody>
+        </Card>
+      </section>
+
+      {/* Money + pie charts */}
+      <section className={cx("grid gap-4", seeMoney ? "lg:grid-cols-[1.6fr_1fr]" : "")}>
+        {seeMoney && (
+          <Card>
+            <CardBody>
+              <ChartHeader title="Money received" subtitle={`Confirmed payments per month · last ${MONTHS} months (birr)`} total={Math.round(moneyTotal / 100)} />
+              <StackedMonthBars series={["Registration fees", "Company job plans"]} months={moneyMonths} currency="ETB" />
+            </CardBody>
+          </Card>
+        )}
+        {seeMoney && (
+          <Card>
+            <CardBody>
+              <ChartHeader title="Registration fees" subtitle="Workers' and companies' one-time fee, by state" total={fee(["VERIFIED", "UNDER_REVIEW", "AWAITING_PAYMENT", "REJECTED", "WAIVED"])} />
+              <Donut
+                centerLabel="members"
+                rows={[
+                  { label: "Confirmed", value: fee(["VERIFIED"]) },
+                  { label: "Waiting for you", value: fee(["UNDER_REVIEW"]) },
+                  { label: "Not paid yet", value: fee(["AWAITING_PAYMENT", "REJECTED"]) },
+                  { label: "Waived", value: fee(["WAIVED"]) },
+                ]}
+              />
+            </CardBody>
+          </Card>
+        )}
+      </section>
+
+      <section className="grid gap-4 md:grid-cols-2">
+        <Card>
+          <CardBody>
+            <ChartHeader title="Account status" subtitle="Every account, by its current state" total={totalUsers} />
+            <Donut
+              centerLabel="accounts"
+              rows={[
+                { label: "Active", value: byStatus("ACTIVE") },
+                { label: "Waiting for approval", value: byStatus("PENDING") },
+                { label: "Banned", value: byStatus("SUSPENDED") },
+                { label: "Denied or closed", value: byStatus("REJECTED") + byStatus("DEACTIVATED") },
+              ]}
+            />
+          </CardBody>
+        </Card>
+        <Card>
+          <CardBody>
+            <ChartHeader title="Job posts" subtitle="All job posts, by state" total={jobsByStatus.reduce((n, r) => n + r._count, 0)} />
+            <Donut
+              centerLabel="job posts"
+              rows={[
+                { label: "Published", value: jobsIn(["PUBLISHED"]) },
+                { label: "Waiting for review", value: jobsIn(["PENDING_REVIEW"]) },
+                { label: "Draft or paused", value: jobsIn(["DRAFT", "PAUSED"]) },
+                { label: "Closed or removed", value: jobsIn(["CLOSED", "REJECTED", "REMOVED"]) },
+              ]}
+            />
           </CardBody>
         </Card>
       </section>
@@ -413,11 +538,67 @@ export default async function AdminOverviewPage() {
           </CardBody>
         </Card>
       </section>
+    </>
+  );
+}
+
+function AnalyticsSkeleton() {
+  return (
+    <div className="space-y-4" aria-busy="true" aria-label="Loading statistics">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {[0, 1, 2, 3].map((i) => <div key={i} className="h-28 animate-pulse rounded-2xl bg-line/60" />)}
+      </div>
+      <div className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
+        <div className="h-72 animate-pulse rounded-2xl bg-line/60" />
+        <div className="h-72 animate-pulse rounded-2xl bg-line/60" />
+      </div>
     </div>
   );
 }
 
-/* ───────────── Small presentational pieces ───────────── */
+function SectionHead({ n, id, title, description }: { n: number; id: string; title: string; description: string }) {
+  return (
+    <div className="mb-3 flex items-start gap-3">
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand text-sm font-bold text-on-brand" aria-hidden="true">
+        {n}
+      </span>
+      <div>
+        <h2 id={id} className="text-lg font-bold text-ink">
+          {title}
+        </h2>
+        <p className="text-sm text-muted">{description}</p>
+      </div>
+    </div>
+  );
+}
+
+function TaskTile({ href, title, description, count, icon, doneText, delay }: { href: string; title: string; description: string; count: number; icon: ReactNode; doneText: string; delay: number }) {
+  const busy = count > 0;
+  return (
+    <Link
+      href={href}
+      style={{ animationDelay: `${delay}ms` }}
+      className={cx(
+        "group relative flex animate-fade-up flex-col overflow-hidden rounded-2xl border bg-card p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md",
+        busy ? "border-gold/60" : "border-line",
+      )}
+    >
+      {busy && <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1 bg-gold" />}
+      <span className="flex items-center justify-between">
+        <span className={cx("inline-flex rounded-xl p-2.5", busy ? "bg-gold-50 text-gold-600" : "bg-success/10 text-success")} aria-hidden="true">
+          {icon}
+        </span>
+        {busy ? <span className="text-3xl font-bold text-ink">{count}</span> : <CheckCircle2 className="h-6 w-6 text-success" aria-label="Nothing waiting" />}
+      </span>
+      <span className="mt-3 font-semibold text-ink">{title}</span>
+      <span className="text-sm text-muted">{description}</span>
+      <span className={cx("mt-3 inline-flex items-center gap-1 text-xs font-semibold", busy ? "text-brand" : "text-success")}>
+        {busy ? `${count} waiting: open` : doneText}
+        {busy && <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" aria-hidden="true" />}
+      </span>
+    </Link>
+  );
+}
 
 function Kpi({ icon, label, value, detail, delay }: { icon: ReactNode; label: string; value: string; detail: ReactNode; delay: number }) {
   return (
@@ -443,17 +624,6 @@ function Trend({ current, previous, suffix }: { current: number; previous: numbe
       <strong className="text-ink">+{current}</strong> {suffix}
       {pct !== null && <span>({pct >= 0 ? "+" : ""}{pct}% vs last week)</span>}
     </span>
-  );
-}
-
-function Heading({ icon, title, description }: { icon: ReactNode; title: string; description?: string }) {
-  return (
-    <div className="mb-4">
-      <h2 className="flex items-center gap-2 text-lg font-semibold text-ink">
-        <span className="text-gold-600" aria-hidden="true">{icon}</span> {title}
-      </h2>
-      {description && <p className="mt-0.5 text-sm text-muted">{description}</p>}
-    </div>
   );
 }
 
@@ -487,18 +657,6 @@ function ChartHeader({ title, subtitle, total }: { title: string; subtitle: stri
   );
 }
 
-function MiniStat({ label, value, icon }: { label: string; value: number; icon: ReactNode }) {
-  return (
-    <div>
-      <p className="text-lg font-bold text-ink">{value}</p>
-      <p className="inline-flex items-center gap-1 text-xs text-muted">
-        <span aria-hidden="true">{icon}</span> {label}
-      </p>
-    </div>
-  );
-}
-
-/** Single-series column chart with a hover/focus tooltip per day and a screen-reader table. */
 function DailyBars({ days }: { days: { key: string; label: string; value: number }[] }) {
   const max = Math.max(1, ...days.map((d) => d.value));
   const peak = days.reduce((best, d) => (d.value > best.value ? d : best), days[0]!);

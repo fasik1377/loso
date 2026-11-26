@@ -23,7 +23,8 @@ import { StatusBadge, Stars } from "@/components/ui/status";
 import { ActionButton, FileLink, ReasonForm, SectionTitle, adminInput } from "@/components/admin/action-forms";
 import { RecordPaymentForm } from "@/components/admin/user-admin-forms";
 import { StaffActionForm } from "@/components/admin/staff-forms";
-import { adminResetPasswordAction, adminUpdateDetailsAction, deleteUserAction, signOutEverywhereAction, unlockUserAction } from "@/lib/actions/user-admin";
+import { adminResetPasswordAction, adminUpdateDetailsAction, deleteUserAction, setOffersServicesAction, signOutEverywhereAction, unlockUserAction } from "@/lib/actions/user-admin";
+import { VISIBILITY_GAP_TEXT, workerVisibility } from "@/lib/domain/worker-visibility";
 
 export const metadata: Metadata = { title: "User details" };
 
@@ -379,6 +380,24 @@ export default async function AdminUserDetailPage({ params }: PageProps<"/admin/
           <SectionTitle title="Worker profile" actions={<Link href={`/workers/${user.id}`} className="text-sm text-brand hover:underline">Public profile →</Link>} />
           <Card>
             <CardBody className="space-y-3 text-sm">
+              {(() => {
+                const listing = workerVisibility({ status: user.status, offersServices: wp.offersServices, nationalIdSubmittedAt: user.profile?.nationalIdSubmittedAt });
+                return listing.visible ? (
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-success/40 bg-success/5 px-3 py-2">
+                    <p className="font-medium text-success">Visible to customers: shown in the worker lists and search.</p>
+                    {canManageTarget && userCan(viewer, "users.manage") && (
+                      <ActionButton action={setOffersServicesAction} fields={{ id: user.id, on: "0" }} label="Remove from customer listings" />
+                    )}
+                  </div>
+                ) : (
+                  <div className="space-y-2 rounded-xl border border-gold/60 bg-gold-50 px-3 py-2">
+                    <p className="font-medium text-ink">Not visible to customers, because {listing.gaps.map((g) => VISIBILITY_GAP_TEXT[g].admin).join(" and ")}.</p>
+                    {listing.gaps.includes("not_offering_services") && canManageTarget && userCan(viewer, "users.manage") && (
+                      <ActionButton action={setOffersServicesAction} fields={{ id: user.id, on: "1" }} label="List for customers (turn on “Offers services”)" variant="primary" />
+                    )}
+                  </div>
+                );
+              })()}
               {wp.headline && <p className="font-medium text-ink">{wp.headline}</p>}
               <dl className="grid gap-4 sm:grid-cols-4">
                 <Item label="Availability"><StatusBadge status={wp.availability} /></Item>

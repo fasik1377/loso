@@ -8,6 +8,7 @@ import { Rating, VerifiedBadge } from "@/components/ui/status";
 import { formatRange } from "@/lib/money";
 import { formatDate, humanize, timeAgo } from "@/lib/format";
 import { fileUrl } from "@/lib/services/files";
+import { workerTitle } from "@/lib/domain/worker-title";
 
 export interface JobCardData {
   id: string;
@@ -76,7 +77,9 @@ export interface WorkerCardData {
   priceMaxMinor: number | null;
   currency: string;
   pricingMethod: string;
-  user: { id: string; fullName: string; isDemo: boolean; createdAt: Date; profile: { avatarFileId: string | null } | null; verifications: { id: string }[] };
+  user: { id: string; fullName: string; isDemo: boolean; createdAt: Date; profile: { avatarFileId: string | null; bio?: string | null } | null; verifications: { id: string }[] };
+  /** Work-photo captions, used for the title when there is no headline or service. */
+  portfolio?: { title: string }[];
   services: { id: string; title: string; category: { name: string } }[];
   areas: { location: { name: string } }[];
 }
@@ -104,7 +107,7 @@ export function WorkerCard({ worker, pick, distanceKm }: { worker: WorkerCardDat
               {worker.user.fullName}
             </Link>
           </h3>
-          <p className="truncate text-sm text-muted">{worker.headline ?? worker.services[0]?.title ?? "Service provider"}</p>
+          <p className="truncate text-sm text-muted">{workerTitle({ headline: worker.headline, services: worker.services, bio: worker.user.profile?.bio, portfolio: worker.portfolio })}</p>
           <div className="mt-1 flex items-center gap-2">
             <Rating average={avg} count={worker.ratingCount} />
           </div>

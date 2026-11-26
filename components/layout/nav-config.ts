@@ -70,26 +70,52 @@ export function navFor(roles: Role[], permissions: readonly Permission[] = []): 
     });
   }
   if (isStaff(roles)) {
-    const admin: (NavItem & { perm: Permission })[] = [
-      { href: "/admin", label: "Overview", icon: "chart", perm: "admin.access" },
-      { href: "/admin/approvals", label: "New members", icon: "usercheck", perm: "verifications.review", badge: "pendingUsers" },
-      { href: "/admin/payments", label: "Payments", icon: "wallet", perm: "payments.review", badge: "payments" },
-      { href: "/admin/job-plans", label: "Company job plans", icon: "receipt", perm: "payments.review", badge: "jobPlans" },
-      { href: "/admin/support", label: "Support chat", icon: "message", perm: "support.chat", badge: "support" },
-      { href: "/admin/verifications", label: "Documents", icon: "badge", perm: "verifications.review", badge: "verifications" },
-      { href: "/admin/users", label: "Users", icon: "users", perm: "users.view" },
-      { href: "/admin/jobs", label: "Jobs & companies", icon: "briefcase", perm: "content.moderate" },
-      { href: "/admin/jobs/new", label: "Post a job", icon: "plus", perm: "jobs.post" },
-      { href: "/admin/services", label: "Services", icon: "wrench", perm: "content.moderate" },
-      { href: "/admin/reviews", label: "Reviews", icon: "star", perm: "content.moderate" },
-      { href: "/admin/reports", label: "Reports & support", icon: "flag", perm: "reports.handle", badge: "reports" },
-      { href: "/admin/advertisements", label: "Advertisements", icon: "megaphone", perm: "ads.manage" },
-      { href: "/admin/categories", label: "Categories & locations", icon: "tags", perm: "taxonomy.manage" },
-      { href: "/admin/settings", label: "Platform settings", icon: "settings", perm: "settings.manage" },
-      { href: "/admin/audit-logs", label: "Audit log", icon: "scroll", perm: "audit.view" },
-      { href: "/admin/staff", label: "Admins & access", icon: "shield", perm: "roles.manage" },
+    // Grouped by what the admin is doing, so approving people is clearly separate from managing the site.
+    type AdminItem = NavItem & { perm: Permission };
+    const adminGroups: { title: string; items: AdminItem[] }[] = [
+      {
+        title: "Approve & confirm",
+        items: [
+          { href: "/admin", label: "Admin home", icon: "home", perm: "admin.access" },
+          { href: "/admin/approvals", label: "New members", icon: "usercheck", perm: "verifications.review", badge: "pendingUsers" },
+          { href: "/admin/payments", label: "Registration fees", icon: "wallet", perm: "payments.review", badge: "payments" },
+          { href: "/admin/job-plans", label: "Company job plans", icon: "receipt", perm: "payments.review", badge: "jobPlans" },
+          { href: "/admin/verifications", label: "ID & company documents", icon: "badge", perm: "verifications.review", badge: "verifications" },
+        ],
+      },
+      {
+        title: "Help members",
+        items: [
+          { href: "/admin/support", label: "Support chat", icon: "message", perm: "support.chat", badge: "support" },
+          { href: "/admin/reports", label: "Reports", icon: "flag", perm: "reports.handle", badge: "reports" },
+        ],
+      },
+      {
+        title: "Manage",
+        items: [
+          { href: "/admin/users", label: "All users", icon: "users", perm: "users.view" },
+          { href: "/admin/jobs", label: "Jobs & companies", icon: "briefcase", perm: "content.moderate" },
+          { href: "/admin/jobs/new", label: "Post a job", icon: "plus", perm: "jobs.post" },
+          { href: "/admin/services", label: "Services", icon: "wrench", perm: "content.moderate" },
+          { href: "/admin/reviews", label: "Reviews", icon: "star", perm: "content.moderate" },
+          { href: "/admin/advertisements", label: "Advertisements", icon: "megaphone", perm: "ads.manage" },
+        ],
+      },
+      {
+        title: "Setup",
+        items: [
+          { href: "/admin/categories", label: "Categories & locations", icon: "tags", perm: "taxonomy.manage" },
+          { href: "/admin/settings", label: "Platform settings", icon: "settings", perm: "settings.manage" },
+          { href: "/admin/staff", label: "Admins & access", icon: "shield", perm: "roles.manage" },
+          { href: "/admin/audit-logs", label: "Audit log", icon: "scroll", perm: "audit.view" },
+          { href: "/admin/account", label: "My password & security", icon: "key", perm: "admin.access" },
+        ],
+      },
     ];
-    if (permissions.includes("admin.access")) groups.unshift({ title: "Administration", items: admin.filter((i) => permissions.includes(i.perm)) });
+    if (permissions.includes("admin.access")) {
+      const visible = adminGroups.map((g) => ({ title: g.title, items: g.items.filter((i) => permissions.includes(i.perm)) })).filter((g) => g.items.length > 0);
+      groups.unshift(...visible);
+    }
   }
   // De-duplicate hrefs across groups (e.g. a worker who is also a customer).
   const seen = new Set<string>();

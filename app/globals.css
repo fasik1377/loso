@@ -387,3 +387,19 @@ body {
   }
 }
 
+
+/* Chart colours (categorical, fixed order). Validated with the dataviz palette checker against the
+   card surface: light #ffffff, dark #122036 (CVD-safe adjacent pairs; light slots 3-4 sit below
+   3:1 contrast, so every chart shows labels and values next to its marks). */
+:root {
+  --viz-1: #2a78d6;
+  --viz-2: #eb6834;
+  --viz-3: #1baf7a;
+  --viz-4: #eda100;
+}
+:root[data-theme="dark"] {
+  --viz-1: #3987e5;
+  --viz-2: #d95926;
+  --viz-3: #199e70;
+  --viz-4: #c98500;
+}

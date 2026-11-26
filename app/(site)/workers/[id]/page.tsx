@@ -12,6 +12,7 @@ import { canSeeContact, getPublicWorker, publicWorkerWhere } from "@/lib/service
 import { areaLocations } from "@/lib/services/taxonomy";
 import { fileUrl } from "@/lib/services/files";
 import { PhotoGallery } from "@/components/marketplace/photo-gallery";
+import { workerTitle } from "@/lib/domain/worker-title";
 import { contactUserAction } from "@/lib/actions/member";
 import { formatRange } from "@/lib/money";
 import { humanize, timeAgo } from "@/lib/format";
@@ -35,11 +36,11 @@ export async function generateMetadata({ params }: PageProps<"/workers/[id]">): 
   const w = await db.workerProfile
     .findFirst({
       where: { userId: id, ...publicWorkerWhere() },
-      select: { headline: true, ratingAverage: true, ratingCount: true, completedCount: true, user: { select: { fullName: true } }, services: { where: { active: true }, select: { category: { select: { name: true } } }, take: 3 }, areas: { select: { location: { select: { name: true } } }, take: 3 } },
+      select: { headline: true, ratingAverage: true, ratingCount: true, completedCount: true, user: { select: { fullName: true, profile: { select: { bio: true } } } }, portfolio: { select: { title: true }, take: 4 }, services: { where: { active: true }, select: { title: true, category: { select: { name: true } } }, take: 3 }, areas: { select: { location: { select: { name: true } } }, take: 3 } },
     })
     .catch(() => null);
   if (!w) return { title: "Worker profile", robots: { index: false, follow: true } };
-  const trade = w.headline || w.services.map((s) => s.category.name).join(", ") || "Skilled worker";
+  const trade = workerTitle({ headline: w.headline, services: w.services, bio: w.user.profile?.bio, portfolio: w.portfolio }, "Skilled worker");
   const rating = w.ratingCount > 0 && w.ratingAverage ? ` Rated ${w.ratingAverage.toFixed(1)}/5 from ${w.ratingCount} review${w.ratingCount === 1 ? "" : "s"}.` : "";
   const areas = w.areas.map((a) => a.location.name).join(", ");
   const title = `${w.user.fullName} — ${trade} in Hawassa`;
@@ -85,7 +86,7 @@ async function WorkerProfilePageContent({ params, searchParams }: PageProps<"/wo
                   <h1 className="text-2xl font-bold text-ink">{worker.fullName}</h1>
                   {worker.isDemo ? <Badge tone="warning">Demo profile</Badge> : isVerified && <VerifiedBadge />}
                 </div>
-                {wp.headline && <p className="mt-1 text-muted">{wp.headline}</p>}
+                <p className="mt-1 text-muted">{workerTitle({ headline: wp.headline, services: wp.services, skills: wp.skills, bio: worker.profile?.bio, portfolio: wp.portfolio })}</p>
                 <WorkerBadges badges={badges} className="mt-2" />
                 <div className="mt-2 flex flex-wrap items-center gap-4 text-sm">
                   <Rating average={avg} count={wp.ratingCount} />

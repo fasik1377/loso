@@ -11,6 +11,7 @@ import { PAYMENT_METHODS } from "@/lib/domain/payment-methods";
 import { formatPhone } from "@/lib/phone";
 import {
   adminResetPassword,
+  adminSetOffersServices,
   adminSignOutEverywhere,
   adminUnlock,
   adminUpdateDetails,
@@ -20,6 +21,7 @@ import {
   recordPaymentReceived,
 } from "@/lib/services/user-admin";
 import { setAccountStatus } from "@/lib/services/accounts";
+import { createMemberByAdmin } from "@/lib/services/member-create";
 import type { StaffActionResult } from "./staff";
 import { safeAction } from "./safe";
 
@@ -175,5 +177,69 @@ export async function confirmIdentityAction(_: ActionResult | null, form: FormDa
     revalidatePath("/admin");
     revalidatePath("/admin/verifications");
     return { ok: true, message: how === "documents" ? "ID documents approved." : "ID check recorded." };
+  });
+}
+
+/** Admin user page: switch "offers services" on/off so the worker is (not) shown to customers. */
+export async function setOffersServicesAction(_: ActionResult | null, form: FormData): Promise<ActionResult> {
+  return safeAction(async () => {
+    const actor = await assertPermission("users.manage");
+    const id = userId(form);
+    const on = form.get("on") === "1";
+    await adminSetOffersServices(actor, id, on);
+    refresh(id);
+    revalidatePath("/services");
+    revalidatePath(`/workers/${id}`);
+    return { ok: true, message: on ? "Listed for customers. The worker was notified." : "Removed from customer listings. The worker was notified." };
+  });
+}
+
+// ─── Super admin: add a worker, customer or company on someone's behalf ───────
+
+const newMemberSchema = z.object({
+  type: z.enum(["WORKER", "CUSTOMER", "EMPLOYER"], { message: "Choose what kind of member to add" }),
+  fullName: z.string().trim().min(2, "Enter the full name").max(100),
+  phone: z.string().trim().min(9, "Enter a phone number").max(20),
+  email: z.union([z.literal(""), z.email("Enter a valid email")]).optional(),
+  headline: z.string().trim().max(120).optional(),
+  fee: z.enum([...PAYMENT_METHODS, "waived", "later"]).optional(),
+  companyName: z.string().trim().max(120).optional(),
+  employerType: z.enum(["COMPANY", "INDIVIDUAL"]).optional(),
+});
+
+export async function createMemberAction(_: StaffActionResult | null, form: FormData): Promise<StaffActionResult> {
+  return run(async () => {
+    const actor = await assertPermission("roles.manage"); // super admin only
+    await rateLimit(`addmember:${actor.id}`, 30, 60 * 60);
+    await confirmPassword(actor.id, String(form.get("confirmPassword") ?? ""));
+    const d = newMemberSchema.parse({
+      type: form.get("type"),
+      fullName: form.get("fullName"),
+      phone: form.get("phone"),
+      email: form.get("email") ?? "",
+      headline: form.get("headline") ?? undefined,
+      fee: form.get("fee") || undefined,
+      companyName: form.get("companyName") ?? undefined,
+      employerType: form.get("employerType") || undefined,
+    });
+    const r = await createMemberByAdmin(actor, {
+      ...d,
+      email: d.email || undefined,
+      offersServices: form.get("offersServices") === "on",
+      seeksJobs: form.get("seeksJobs") === "on",
+      idCheckedInPerson: form.get("idChecked") === "on",
+      licenceChecked: form.get("licenceChecked") === "on",
+    });
+    revalidatePath("/admin/users");
+    revalidatePath("/admin/approvals");
+    revalidatePath("/admin");
+    const kind = d.type === "EMPLOYER" ? "company account" : d.type === "WORKER" ? "worker account" : "customer account";
+    return {
+      ok: true,
+      message: r.active
+        ? `${d.fullName}'s ${kind} is ready and active. Share these sign-in details privately; they must choose a new password at first sign-in.`
+        : `${d.fullName}'s ${kind} was created and is waiting under New members (${r.pendingReason}). Share these sign-in details privately.`,
+      credentials: { name: d.fullName, phone: formatPhone(d.phone), username: null, tempPassword: r.tempPassword },
+    };
   });
 }

@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Users } from "lucide-react";
+import { UserPlus, Users } from "lucide-react";
+import { AddMemberForm } from "@/components/admin/add-member-form";
+import { getSettings } from "@/lib/settings";
+import { formatMoney } from "@/lib/money";
 import { requirePermissionPage } from "@/lib/auth/guards";
 import { db } from "@/lib/db";
 import type { Prisma } from "@/lib/generated/prisma";
@@ -20,7 +23,9 @@ const ROLES: readonly Role[] = ["WORKER", "CUSTOMER", "EMPLOYER", "MODERATOR", "
 const STAGE_TONE = { neutral: "neutral", warning: "warning", success: "success", danger: "danger" } as const;
 
 export default async function AdminUsersPage({ searchParams }: PageProps<"/admin/users">) {
-  await requirePermissionPage("users.view");
+  const viewer = await requirePermissionPage("users.view");
+  const isSuper = viewer.roles.includes("SUPER_ADMIN");
+  const settings = isSuper ? await getSettings() : null;
   const sp = await searchParams;
   const q = str(sp, "q");
   const status = STATUSES.find((s) => s === str(sp, "status"));
@@ -67,6 +72,22 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
     <div>
       {str(sp, "deleted") && <Alert tone="success">The account was permanently deleted. The audit log keeps a record of who deleted it and why.</Alert>}
       <PageHeader title={status === "PENDING" ? "Pending approval" : "Users"} description={`${total} ${total === 1 ? "account" : "accounts"} match the current filters.`} />
+      {isSuper && settings && (
+        <details id="add-member" className="group mb-6 rounded-2xl border border-gold/50 bg-card" open={str(sp, "add") === "1"}>
+          <summary className="flex cursor-pointer list-none items-center gap-3 p-4 [&::-webkit-details-marker]:hidden">
+            <span className="rounded-xl bg-gold p-2 text-on-gold" aria-hidden="true"><UserPlus className="h-5 w-5" /></span>
+            <span className="flex-1">
+              <span className="block font-semibold text-ink">Add a member</span>
+              <span className="block text-sm text-muted">Create a worker, company or customer account for someone (for example, a person who came to the office).</span>
+            </span>
+            <span className="text-sm font-semibold text-brand group-open:hidden">Open</span>
+            <span className="hidden text-sm font-semibold text-muted group-open:inline">Close</span>
+          </summary>
+          <div className="border-t border-line p-4">
+            <AddMemberForm feeText={formatMoney(settings.registrationFeeMinor, settings.registrationFeeCurrency)} employerFeeText={formatMoney(settings.employerRegistrationFeeMinor, settings.registrationFeeCurrency)} />
+          </div>
+        </details>
+      )}
 
       <form method="get" className="mb-6 flex flex-wrap items-end gap-3 rounded-xl border border-line bg-card p-4" aria-label="Filter users">
         <FilterField label="Search" className="flex-1">

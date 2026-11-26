@@ -20,6 +20,7 @@ import type { Prisma } from "@/lib/generated/prisma";
 import { db } from "@/lib/db";
 import { publicJobWhere, jobCompanySelect } from "@/lib/services/jobs";
 import { publicWorkerWhere, workerUserSelect } from "@/lib/services/workers";
+import { workerTitle } from "@/lib/domain/worker-title";
 import { areaLocations, jobCategories, serviceCategories } from "@/lib/services/taxonomy";
 import { topRated } from "@/lib/services/companies";
 import { fileUrl } from "@/lib/services/files";
@@ -87,6 +88,7 @@ async function HomePageContent() {
         user: { select: workerUserSelect },
         services: { where: { active: true }, include: { category: true }, take: 2 },
         areas: { include: { location: true }, take: 2 },
+        portfolio: { select: { title: true }, orderBy: { createdAt: "desc" }, take: 4 },
       },
       orderBy: [{ rankScore: "desc" }, { completedCount: "desc" }],
       take: 6,
@@ -108,7 +110,7 @@ async function HomePageContent() {
       kind: "worker" as const,
       href: `/workers/${w.user.id}`,
       name: w.user.fullName,
-      sub: w.headline ?? w.services[0]?.category.name ?? t.spotlight.serviceProvider,
+      sub: workerTitle({ headline: w.headline, services: w.services, bio: w.user.profile?.bio, portfolio: w.portfolio }, t.spotlight.serviceProvider),
       avatar: fileUrl(w.user.profile?.avatarFileId),
       rating: w.ratingAverage ?? 0,
       count: w.ratingCount,

@@ -31,8 +31,9 @@ export interface AccountSnapshot {
 }
 
 /** Workers pay a registration fee and are verified; customers/employers follow lighter policies. */
+/** Workers and companies/employers pay a one-time registration fee (confirmed by an admin). */
 export function requiresRegistrationFee(roles: readonly Role[]): boolean {
-  return roles.includes("WORKER");
+  return roles.includes("WORKER") || roles.includes("EMPLOYER");
 }
 
 /** Job seekers/workers (identity documents) and employers (business documents) must be verified by an admin. */

@@ -149,8 +149,8 @@ export const en = {
     ],
     howEmployersTitle: "For employers & customers",
     howEmployersSteps: [
-      "Employers register and upload a business license for admin verification.",
-      "Once approved, publish vacancies — or sponsor them for more visibility.",
+      "Employers register, pay the one-time 500 birr fee and upload a business license for admin verification.",
+      "Once approved, choose a job posting plan (200 birr/month or 1,000 birr/year) and publish vacancies.",
       "Review applicants or send service requests and chat inside Looso.",
       "Customers review completed services; hired staff rate their employer.",
     ],

@@ -23,6 +23,7 @@ import {
   ScrollText,
   ShieldCheck,
   Receipt,
+  KeyRound,
   Search,
   Settings,
   Star,
@@ -62,6 +63,7 @@ const ICONS = {
   scroll: ScrollText,
   shield: ShieldCheck,
   receipt: Receipt,
+  key: KeyRound,
 } as const;
 
 /** Polls unread counts every 30s (basic polling — no realtime provider configured). */

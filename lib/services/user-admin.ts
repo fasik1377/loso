@@ -6,7 +6,8 @@ import { audit } from "@/lib/audit";
 import { notify } from "@/lib/notifications";
 import { hashPassword } from "@/lib/auth/password";
 import { destroyAllSessions, type SessionUser } from "@/lib/auth/session";
-import { canActivate } from "@/lib/domain/account";
+import { canActivate, requiresRegistrationFee } from "@/lib/domain/account";
+import { getSettings, registrationFeeFor } from "@/lib/settings";
 import { STAFF_ROLES, userCan } from "@/lib/domain/permissions";
 import { manualProvider } from "@/lib/payments/providers";
 import { normalizePhone } from "@/lib/phone";
@@ -55,11 +56,20 @@ export async function recordPaymentReceived(
   input: { method: PaymentMethod; note?: string; activate?: boolean },
 ): Promise<{ receiptNumber: string; activated: boolean; activationBlockedReason?: string }> {
   if (userId === actor.id) throw forbidden("You cannot confirm your own payment.");
-  const payment = await db.registrationPayment.findUnique({
+  let payment = await db.registrationPayment.findUnique({
     where: { userId },
     include: { transactions: { where: { status: "SUBMITTED" }, orderBy: { createdAt: "desc" } } },
   });
-  if (!payment) throw notFound("No registration fee applies to this account.");
+  if (!payment) {
+    // Accounts created before their fee existed (e.g. companies registered before the company fee).
+    const roles = (await db.userRole.findMany({ where: { userId }, select: { role: true } })).map((r) => r.role);
+    if (!requiresRegistrationFee(roles)) throw notFound("No registration fee applies to this account.");
+    const settings = await getSettings();
+    payment = await db.registrationPayment.create({
+      data: { userId, amountMinor: registrationFeeFor(roles, settings), currency: settings.registrationFeeCurrency, status: "AWAITING_PAYMENT" },
+      include: { transactions: { where: { status: "SUBMITTED" }, orderBy: { createdAt: "desc" } } },
+    });
+  }
   if (payment.status === "VERIFIED" || payment.status === "WAIVED") throw conflict("This payment is already confirmed.");
 
   const now = new Date();
@@ -231,7 +241,7 @@ export async function approveMember(
   if (snapshot.status !== "PENDING") throw conflict("Only accounts waiting for approval can be approved.");
 
   // Check every requirement first, so a refused approval changes nothing.
-  const feeDue = snapshot.roles.includes("WORKER") && payment && !["VERIFIED", "WAIVED"].includes(payment.status);
+  const feeDue = requiresRegistrationFee(snapshot.roles) && !["VERIFIED", "WAIVED"].includes(payment?.status ?? "");
   if (feeDue && !input.paymentMethod) throw new AppError("Choose how the registration fee was paid (cash or transfer) to confirm it.");
   if (feeDue && !userCan(actor, "payments.review")) throw forbidden("You don't have the privilege to confirm payments.");
   if (verification?.status !== "APPROVED" && verification?.status !== "SUBMITTED" && !input.idCheckedInPerson) {
@@ -252,7 +262,7 @@ export async function approveMember(
   // 3. Activate. Steps 1 and 2 either succeeded or threw, so the new state is known without re-reading.
   const after: AccountSnapshot = {
     ...snapshot,
-    payment: payment ? { status: feeDue ? "VERIFIED" : payment.status } : null,
+    payment: feeDue ? { status: "VERIFIED" } : payment ? { status: payment.status } : null,
     verification: { status: "APPROVED" },
   };
   const check = canActivate(after);
@@ -310,4 +320,22 @@ export async function confirmIdentity(
   if (snapshot.status !== "PENDING") throw conflict("Only accounts waiting for approval can be checked here.");
   if (verification?.status === "APPROVED") throw conflict("Their identity is already approved.");
   return applyIdentityCheck(actor, userId, verification, input.how, input.note);
+}
+
+/** Admin: list (or unlist) a worker for customers, e.g. when they forgot to tick "I offer services" at sign-up. */
+export async function adminSetOffersServices(actor: SessionUser, userId: string, on: boolean) {
+  if (!userCan(actor, "users.manage")) throw forbidden("You don't have the privilege to change member profiles.");
+  await loadTarget(actor, userId);
+  const res = await db.workerProfile.updateMany({ where: { userId }, data: { offersServices: on } });
+  if (!res.count) throw notFound("This member has no worker profile.");
+  await Promise.all([
+    audit({ actorId: actor.id, action: "worker.offers_services", entityType: "User", entityId: userId, metadata: { on } }),
+    notify({
+      userId,
+      type: "ACCOUNT",
+      title: on ? "You are now listed for customers" : "You are no longer listed for customers",
+      body: on ? "A Looso admin listed your profile so customers can find and contact you. Add your services, price and areas in your profile." : "A Looso admin removed your profile from the customer listings. Contact support if this is a mistake.",
+      link: "/dashboard/profile",
+    }),
+  ]);
 }

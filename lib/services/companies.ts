@@ -59,8 +59,9 @@ export async function topRated(limit = 6) {
       orderBy: [{ rankScore: "desc" }, { ratingAverage: "desc" }, { ratingCount: "desc" }],
       take: limit,
       include: {
-        user: { select: { id: true, fullName: true, profile: { select: { avatarFileId: true } } } },
+        user: { select: { id: true, fullName: true, profile: { select: { avatarFileId: true, bio: true } } } },
         services: { where: { active: true }, include: { category: true }, take: 1 },
+        portfolio: { select: { title: true }, orderBy: { createdAt: "desc" }, take: 4 },
       },
     }),
     db.company.findMany({

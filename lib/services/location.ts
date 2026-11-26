@@ -46,6 +46,7 @@ export async function nearbyWorkers(p: Point, radiusKm = 10, take = 6) {
       user: { select: workerUserSelect },
       services: { where: { active: true }, include: { category: true }, take: 3 },
       areas: { include: { location: true }, take: 3 },
+      portfolio: { select: { title: true }, orderBy: { createdAt: "desc" }, take: 4 },
     },
     take: 300,
   });

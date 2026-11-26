@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Award, Building2, Crown, Star } from "lucide-react";
 import { fileUrl } from "@/lib/services/files";
+import { workerTitle } from "@/lib/domain/worker-title";
 import type { topRated } from "@/lib/services/companies";
 import { Avatar, Card, cx } from "@/components/ui/primitives";
 import type { Dictionary } from "@/lib/i18n/dictionaries/en";
@@ -21,7 +22,7 @@ export function TopRatedShowcase({ data, t }: { data: TopRated; t: Dictionary["s
           key: w.id,
           href: `/workers/${w.user.id}`,
           name: w.user.fullName,
-          sub: w.headline ?? w.services[0]?.category.name ?? t.serviceProvider,
+          sub: workerTitle({ headline: w.headline, services: w.services, bio: w.user.profile?.bio, portfolio: w.portfolio }, t.serviceProvider),
           avatar: fileUrl(w.user.profile?.avatarFileId),
           rating: w.ratingAverage ?? 0,
           count: w.ratingCount,

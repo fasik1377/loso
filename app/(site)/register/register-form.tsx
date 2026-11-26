@@ -15,7 +15,7 @@ type AccountType = RegisterInput["accountType"];
 const TYPES: { value: AccountType; title: string; text: string; icon: typeof User }[] = [
   { value: "WORKER", title: "Worker / Job seeker", text: "Find jobs or offer your services. Registration fee + admin verification required.", icon: Briefcase },
   { value: "CUSTOMER", title: "Customer", text: "Free and instant. Chat with workers, track jobs and leave reviews.", icon: User },
-  { value: "EMPLOYER", title: "Employer / Company", text: "Post vacancies and recruit. Admin verification of your business required.", icon: Building2 },
+  { value: "EMPLOYER", title: "Employer / Company", text: "Post vacancies and recruit. One-time registration fee + business licence check by an admin.", icon: Building2 },
 ];
 
 export function RegisterForm({ initialType, next, defaultPhone }: { initialType: AccountType; next?: string; defaultPhone?: string }) {
@@ -30,7 +30,7 @@ export function RegisterForm({ initialType, next, defaultPhone }: { initialType:
     formState: { errors },
   } = useForm<RegisterInput>({
     resolver: zodResolver(registerSchema),
-    defaultValues: { accountType: initialType, seeksJobs: true, offersServices: false, employerType: "COMPANY", ...(defaultPhone ? { phone: defaultPhone } : {}) },
+    defaultValues: { accountType: initialType, seeksJobs: true, offersServices: true, employerType: "COMPANY", ...(defaultPhone ? { phone: defaultPhone } : {}) },
   });
   const type = watch("accountType");
   const [phoneStatus, setPhoneStatus] = useState<"idle" | "checking" | "taken" | "available">("idle");
@@ -173,7 +173,7 @@ export function RegisterForm({ initialType, next, defaultPhone }: { initialType:
 
       {type === "EMPLOYER" && (
         <p className="rounded-lg bg-gold-50 px-4 py-3 text-xs text-ink">
-          After registering, upload your business license. Your employer account becomes usable once a Looso administrator verifies it.
+          After registering, pay the one-time company registration fee and upload your business license. Your employer account becomes usable once a Looso administrator confirms both. To show your jobs to workers you then choose a job posting plan (200 birr per month or 1,000 birr per year).
         </p>
       )}
 

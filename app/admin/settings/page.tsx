@@ -27,18 +27,21 @@ export default async function AdminSettingsPage() {
           <ActionForm action={saveSettingsAction}>
             <h2 className="font-semibold text-ink">Registration fee</h2>
             <Alert>
-              Current fee: <strong>{settings.registrationFeeMinor === 0 ? "Waived (0)" : formatMoney(settings.registrationFeeMinor, settings.registrationFeeCurrency)}</strong>.
+              Current fees: workers <strong>{settings.registrationFeeMinor === 0 ? "waived" : formatMoney(settings.registrationFeeMinor, settings.registrationFeeCurrency)}</strong>, companies <strong>{settings.employerRegistrationFeeMinor === 0 ? "waived" : formatMoney(settings.employerRegistrationFeeMinor, settings.registrationFeeCurrency)}</strong>.
               A fee of <strong>0</strong> waives the fee for new registrations. Changes apply only to registrations created after saving — existing
               payment records keep the amount they were created with.
             </Alert>
             <div className="grid gap-4 sm:grid-cols-[1fr_8rem]">
-              <Field label="Registration fee (major units, e.g. birr)" name="registrationFee" hint="Enter 0 to waive the fee." required>
+              <Field label="Worker registration fee (birr)" name="registrationFee" hint="Enter 0 to waive the fee." required>
                 <Input name="registrationFee" type="number" min={0} step="0.01" inputMode="decimal" defaultValue={settings.registrationFeeMinor / 100} required />
               </Field>
               <Field label="Currency" name="registrationFeeCurrency" required>
                 <Input name="registrationFeeCurrency" maxLength={3} defaultValue={settings.registrationFeeCurrency} required />
               </Field>
             </div>
+            <Field label="Company / employer registration fee (birr)" name="employerRegistrationFee" hint="One-time fee for companies, paid besides the business licence check. Job posting plans (200/month or 1,000/year) are separate. Enter 0 to waive." required>
+              <Input name="employerRegistrationFee" type="number" min={0} step="0.01" inputMode="decimal" defaultValue={settings.employerRegistrationFeeMinor / 100} required />
+            </Field>
             <Field
               label="Manual payment instructions"
               name="manualPaymentInstructions"

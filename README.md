@@ -198,6 +198,11 @@ On *Admin → Users → (member)*:
 - **Delete account permanently** needs the **Delete users** privilege. It is not in any default role, so the super admin grants it explicitly. It requires a reason, typing DELETE and the admin’s password, and it cannot be undone. The audit log keeps who deleted the account and why.
 - Password, details and delete changes all require the admin to re-enter their own password. Only the super admin can change other admin accounts, and the super admin account can’t be changed here.
 
+### Company registration fee
+
+- Companies / employers pay a one-time **registration fee (500 birr by default)** in addition to the business licence check; workers pay their own fee (200 birr). Both amounts are set in **Platform settings** and confirmed by an admin (cash or transfer) on **New members** or **Registration fees**.
+- An employer account is approved only when the fee is confirmed (or waived) **and** the business licence is approved. Showing jobs to workers then also needs a job posting plan (below).
+
 ### Company job posting plans (paid)
 
 - Verified companies can write and publish jobs, but workers only see them while the company has an active plan: **200 birr / month** or **1,000 birr / year** (prices in `lib/domain/job-plans.ts`).

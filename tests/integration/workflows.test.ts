@@ -528,11 +528,71 @@ describe.skipIf(!enabled)("workflows (database)", async () => {
     expect(hidden.rankScore ?? 0).toBeLessThan(after.rankScore ?? 0);
   });
 
+  it("super admin adds workers, companies and customers; others cannot", async () => {
+    const { createMemberByAdmin } = await import("@/lib/services/member-create");
+    const { verifyPassword } = await import("@/lib/auth/password");
+    const superUser = await db.user.create({ data: { fullName: `Test SUPER ${run}`, phone: phone(), passwordHash: "x", status: "ACTIVE", roles: { create: [{ role: "SUPER_ADMIN" }] } } });
+    created.push(superUser.id);
+    const sup = await sessionUser(superUser.id);
+    const admin = await staff("ADMIN");
+    const add = async (d: Parameters<typeof createMemberByAdmin>[1]) => {
+      const r = await createMemberByAdmin(sup, d);
+      created.push(r.userId);
+      return r;
+    };
+
+    await expect(createMemberByAdmin(admin, { type: "CUSTOMER", fullName: "Test Nope", phone: phone() })).rejects.toThrow(/super admin/);
+
+    // Worker who paid cash and showed their ID at the office: active right away, must change password.
+    const w = await add({ type: "WORKER", fullName: `Test Added Worker ${run}`, phone: phone(), offersServices: true, seeksJobs: false, headline: "Makeup artist", fee: "cash_office", idCheckedInPerson: true });
+    expect(w.active).toBe(true);
+    const wu = await db.user.findUniqueOrThrow({ where: { id: w.userId }, include: { registrationPayments: true, verifications: true, workerProfile: true } });
+    expect(wu).toMatchObject({ status: "ACTIVE", mustChangePassword: true, activatedById: sup.id });
+    expect(wu.registrationPayments[0]?.status).toBe("VERIFIED");
+    expect(wu.verifications[0]?.status).toBe("APPROVED");
+    expect(wu.workerProfile).toMatchObject({ offersServices: true, headline: "Makeup artist" });
+    expect(await verifyPassword(w.tempPassword, wu.passwordHash)).toBe(true);
+
+    // Worker who will pay later: waits under New members.
+    const later = await add({ type: "WORKER", fullName: `Test Later Worker ${run}`, phone: phone(), offersServices: true, seeksJobs: true, fee: "later", idCheckedInPerson: true });
+    expect(later.active).toBe(false);
+    expect(later.pendingReason).toMatch(/payment/i);
+    expect((await db.user.findUniqueOrThrow({ where: { id: later.userId } })).status).toBe("PENDING");
+
+    // Company that paid its 500 birr fee in cash, licence checked: verified and active.
+    const { getSettings } = await import("@/lib/settings");
+    const settings = await getSettings();
+    const co = await add({ type: "EMPLOYER", fullName: `Test Added Employer ${run}`, phone: phone(), companyName: `Test Added Co ${run}`, fee: "cash_office", licenceChecked: true });
+    expect(co.active).toBe(true);
+    expect((await db.company.findFirstOrThrow({ where: { ownerId: co.userId } })).status).toBe("APPROVED");
+    expect(await db.registrationPayment.findUniqueOrThrow({ where: { userId: co.userId } })).toMatchObject({ status: "VERIFIED", amountMinor: settings.employerRegistrationFeeMinor });
+    // Company that will pay later: waits for its fee even with the licence checked.
+    const coLater = await add({ type: "EMPLOYER", fullName: `Test Later Employer ${run}`, phone: phone(), companyName: `Test Later Co ${run}`, fee: "later", licenceChecked: true });
+    expect(coLater.active).toBe(false);
+    expect(coLater.pendingReason).toMatch(/payment/i);
+
+    // Customer: active; a phone number can only be used once.
+    const cphone = phone();
+    const c = await add({ type: "CUSTOMER", fullName: `Test Added Customer ${run}`, phone: cphone });
+    expect(c.active).toBe(true);
+    await expect(createMemberByAdmin(sup, { type: "CUSTOMER", fullName: "Test Dup", phone: cphone })).rejects.toThrow(/already belongs/);
+    expect(await db.auditLog.count({ where: { actorId: sup.id, action: "user.create_by_admin" } })).toBe(5);
+
+    // Let the teardown delete the super admin (accounts it activated point at it).
+    await db.user.updateMany({ where: { activatedById: sup.id }, data: { activatedById: null } });
+  });
+
   it("employer must be verified to publish; applications are unique", async () => {
     const employer = await sessionUser(await register("EMPLOYER"));
     // Employers start pending: an administrator must verify them before they can use Looso.
     expect(employer.status).toBe("PENDING");
-    expect((await accounts.getAccountSnapshot(employer.id)).stage).toBe("PENDING_DOCUMENTS");
+    // Companies pay a one-time registration fee (500 birr by default) before the licence check.
+    const empSnap = await accounts.getAccountSnapshot(employer.id);
+    expect(empSnap.stage).toBe("PENDING_PAYMENT");
+    const { getSettings: settingsNow } = await import("@/lib/settings");
+    expect(empSnap.payment?.amountMinor).toBe((await settingsNow()).employerRegistrationFeeMinor);
+    const ua = await import("@/lib/services/user-admin");
+    await expect(ua.approveMember(await staff("ADMIN"), employer.id, { idCheckedInPerson: true })).rejects.toThrow(/how the registration fee was paid/);
     const { user: worker } = await activeWorker();
     const input = jobSchema.parse({
       title: "Test cashier",

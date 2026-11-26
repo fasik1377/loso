@@ -17,6 +17,8 @@ import { Alert, Badge, Card, CardBody, EmptyState } from "@/components/ui/primit
 import { SitePageSkeleton } from "@/components/layout/site-page-skeleton";
 import { DocumentViewer, type ViewerItem } from "@/components/admin/document-viewer";
 import { formatRange } from "@/lib/money";
+import { requiresRegistrationFee } from "@/lib/domain/account";
+import { getSettings, registrationFeeFor } from "@/lib/settings";
 import { MemberSteps, type StepState } from "@/components/admin/member-steps";
 
 export const metadata: Metadata = { title: "New members" };
@@ -41,6 +43,7 @@ async function ApprovalsContent({ searchParams }: PageProps<"/admin/approvals">)
   const decided = approvedId || deniedId ? await db.user.findUnique({ where: { id: (approvedId ?? deniedId)! }, select: { fullName: true, status: true } }).catch(() => null) : null;
   const digits = q?.replace(/\D/g, "").replace(/^(251|0)/, "");
   const canConfirmPay = userCan(viewer, "payments.review");
+  const settings = await getSettings();
   const now = new Date();
 
   const where: Prisma.UserWhereInput = {
@@ -162,10 +165,12 @@ async function ApprovalsContent({ searchParams }: PageProps<"/admin/approvals">)
         <div className="grid gap-4 xl:grid-cols-2">
           {members.map((m, i) => {
             const roles = m.roles.map((r) => r.role);
-            const isWorker = roles.includes("WORKER");
+            // Workers (200 birr) and companies/employers (500 birr) pay a one-time registration fee.
+            const needsFee = requiresRegistrationFee(roles);
             const pay = m.registrationPayments[0] ?? null;
+            const feeText = formatMoney(pay?.amountMinor ?? registrationFeeFor(roles, settings), pay?.currency ?? settings.registrationFeeCurrency);
             const reported = pay?.transactions[0] ?? null;
-            const feePaid = !isWorker || !pay || pay.status === "VERIFIED" || pay.status === "WAIVED";
+            const feePaid = !needsFee || pay?.status === "VERIFIED" || pay?.status === "WAIVED";
             const v = m.verifications[0] ?? null;
             const idApproved = v?.status === "APPROVED";
             const docsWaiting = v?.status === "SUBMITTED";
@@ -220,10 +225,10 @@ async function ApprovalsContent({ searchParams }: PageProps<"/admin/approvals">)
                       userId={m.id}
                       firstName={m.fullName.split(" ")[0]}
                       fee={{
-                        state: isWorker ? fee : "done",
-                        summary: !isWorker || !pay ? "No fee" : feePaid ? `${formatMoney(pay.amountMinor, pay.currency)} paid` : reported ? `Says paid: ${paymentMethodLabel(reported.method)}` : `${formatMoney(pay.amountMinor, pay.currency)} not confirmed`,
-                        due: isWorker && !!pay,
-                        amount: pay ? formatMoney(pay.amountMinor, pay.currency) : null,
+                        state: needsFee ? fee : "done",
+                        summary: !needsFee ? "No fee" : pay?.status === "WAIVED" ? "Fee waived" : feePaid ? `${feeText} paid` : reported ? `Says paid: ${paymentMethodLabel(reported.method)}` : `${feeText} not confirmed`,
+                        due: needsFee,
+                        amount: feeText,
                         reportedMethod: reported?.method ?? null,
                         canConfirm: canConfirmPay,
                       }}

@@ -8,6 +8,8 @@ import { unreadMessageCount } from "@/lib/services/messaging";
 import { formatDate, timeAgo } from "@/lib/format";
 import { Alert, ButtonLink, Card, CardBody, EmptyState, PageHeader, Stat } from "@/components/ui/primitives";
 import { StatusBadge } from "@/components/ui/status";
+import { VISIBILITY_GAP_TEXT, workerVisibility } from "@/lib/domain/worker-visibility";
+import { OfferServicesButton } from "./offer-services-button";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -26,6 +28,9 @@ export default async function DashboardPage() {
     isWorker ? db.jobApplication.findMany({ where: { applicantId: user.id }, orderBy: { updatedAt: "desc" }, take: 5, include: { job: { select: { id: true, title: true, company: { select: { name: true } } } } } }) : [],
   ]);
 
+  const idSaved = isWorker ? (await db.userProfile.findUnique({ where: { userId: user.id }, select: { nationalIdSubmittedAt: true } }))?.nationalIdSubmittedAt : null;
+  const listing = workerProfile ? workerVisibility({ status: user.status, offersServices: workerProfile.offersServices, nationalIdSubmittedAt: idSaved }) : null;
+
   const profileGaps: string[] = [];
   if (workerProfile) {
     if (!workerProfile.headline) profileGaps.push("a headline");
@@ -37,6 +42,16 @@ export default async function DashboardPage() {
   return (
     <div className="space-y-6">
       <PageHeader title={`Welcome, ${user.fullName.split(" ")[0]}`} description={isWorker ? "Manage your work, applications and service requests." : "Find trusted workers and track your requests."} />
+      {listing && !listing.visible && (
+        <Alert tone="warning" title="Customers can't find you yet">
+          <span className="block">You are approved, but you are not shown in the worker lists because {listing.gaps.map((g) => VISIBILITY_GAP_TEXT[g].worker).join(" and ")}.</span>
+          <span className="mt-3 flex flex-wrap items-center gap-3">
+            {listing.gaps.includes("not_offering_services") && <OfferServicesButton />}
+            {listing.gaps.includes("no_national_id") && <Link href="/dashboard/profile" className="font-semibold underline">Add your National ID</Link>}
+            <span className="text-xs">Only looking for a job? Then you can ignore this.</span>
+          </span>
+        </Alert>
+      )}
       {profileGaps.length > 0 && (
         <Alert tone="warning" title="Complete your profile">
           Customers and employers find complete profiles more easily. Add {profileGaps.join(", ")}. <Link href="/dashboard/profile" className="underline">Edit profile</Link>

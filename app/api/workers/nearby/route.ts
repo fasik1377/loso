@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { nearbyWorkers } from "@/lib/services/location";
+import { workerTitle } from "@/lib/domain/worker-title";
 import { fileUrl } from "@/lib/services/files";
 import { parsePoint } from "@/lib/domain/geo";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
@@ -26,7 +27,7 @@ export async function GET(req: NextRequest) {
       workers: workers.map((w) => ({
         id: w.user.id,
         name: w.user.fullName,
-        headline: w.headline ?? w.services[0]?.title ?? w.services[0]?.category.name ?? "Skilled worker",
+        headline: workerTitle({ headline: w.headline, services: w.services, bio: w.user.profile?.bio, portfolio: w.portfolio }, "Skilled worker"),
         avatar: fileUrl(w.user.profile?.avatarFileId),
         rating: w.ratingAverage,
         reviews: w.ratingCount,

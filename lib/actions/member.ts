@@ -381,3 +381,15 @@ export async function removeDocumentAction(_: ActionResult | null, form: FormDat
     return { ok: true, message: "Document removed." };
   });
 }
+/** Dashboard one-click fix: list me for customers ("I offer services to customers"). */
+export async function offerServicesAction(): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await assertRole("WORKER");
+    await db.workerProfile.update({ where: { userId: user.id }, data: { offersServices: true } });
+    revalidatePath("/dashboard");
+    revalidatePath("/dashboard/profile");
+    revalidatePath("/services");
+    revalidatePath(`/workers/${user.id}`);
+    return { ok: true, message: "Done! Customers can now find you. Add a service, your price and areas so they choose you." };
+  });
+}

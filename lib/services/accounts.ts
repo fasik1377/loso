@@ -5,7 +5,8 @@ import { db } from "@/lib/db";
 import { AppError, conflict, forbidden, notFound } from "@/lib/errors";
 import { audit } from "@/lib/audit";
 import { notify, notifyStaff } from "@/lib/notifications";
-import { canActivate, deriveAccountStage, type AccountSnapshot } from "@/lib/domain/account";
+import { canActivate, deriveAccountStage, requiresRegistrationFee, type AccountSnapshot } from "@/lib/domain/account";
+import { getSettings, registrationFeeFor } from "@/lib/settings";
 import { canAssignRole } from "@/lib/domain/permissions";
 import type { DocumentKind, Role } from "@/lib/generated/prisma";
 import { manualProvider } from "@/lib/payments/providers";
@@ -30,6 +31,21 @@ export async function getAccountSnapshot(userId: string) {
     verification: verification ? { status: verification.status } : null,
   };
   return { user, payment, verification, snapshot, stage: deriveAccountStage(snapshot) };
+}
+
+/**
+ * Accounts created before their fee existed (e.g. companies that registered before the company
+ * fee) get their fee record the first time it is needed, with today's amount for their role.
+ */
+export async function ensureRegistrationPayment(userId: string, roles: readonly Role[]): Promise<boolean> {
+  if (!requiresRegistrationFee(roles)) return false;
+  if (await db.registrationPayment.count({ where: { userId } })) return false;
+  const settings = await getSettings();
+  const amount = registrationFeeFor(roles, settings);
+  await db.registrationPayment
+    .create({ data: { userId, amountMinor: amount, currency: settings.registrationFeeCurrency, status: amount === 0 ? "WAIVED" : "AWAITING_PAYMENT" } })
+    .catch(() => undefined); // created at the same moment by another request (unique userId): fine
+  return true;
 }
 
 /**

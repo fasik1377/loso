@@ -211,8 +211,8 @@ export const sid: Dictionary = {
     ],
     howEmployersTitle: "Loosiisaano nna maamileewara",
     howEmployersSteps: [
-      "Loosiisaano borreessamanno nna gashshaanchu buuxxora daddalu fajjo soyitanno.",
-      "Fajjamino gedensaanni banaamino loosa soyi — woy roore leellitara qooxxeessi.",
+      "Loosiisaano borreessamanno, mitto yanna 500 birri kaffalanno nna gashshaanchu buuxxora daddalu fajjo soyitanno.",
+      "Fajjamino gedensaanni loosu soyshshu paakeeje doori (aganinni 200 birri woy diru 1,000 birri) nna banaamino loosa soyi.",
       "Xaadanno manna la'i woy owaattote xaaxo soy nna Loosi giddo hasaawi.",
       "Maamileewa gumulamino owaatto ilaallanno; qaxaramino loosaano loosiisaancho ilaallanno.",
     ],
