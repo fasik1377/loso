@@ -209,6 +209,12 @@ On *Admin → Users → (member)*:
 - The employer opens **Job posting plan** (`/employer/plan`), chooses monthly or yearly, pays by cash or transfer and presses "I have paid". Admins with `payments.review` confirm or reject it under **Admin → Company job plans** (`/admin/job-plans`), or record cash handed over in person.
 - Approval sets `Company.jobsVisibleUntil`; `publicJobWhere()` hides every job of a company without a current plan (search, home page, sitemap, job page and applying). Renewing early adds the time after the current end date. Demo companies are exempt.
 
+### Website assistant ("Ask Looso")
+
+- A small chat on the home page answers visitors' questions about Looso (sign-up, fees, job plans, finding work, hiring). It uses Claude (`claude-opus-5-5`, effort `low`) via `/api/assistant`, with Looso facts in `lib/assistant/knowledge.ts` plus the current fees and support contacts from Platform settings.
+- Turn it on by setting `ANTHROPIC_API_KEY` (locally in `.env`, on Vercel under Environment Variables). Without it the widget says the assistant is not switched on yet.
+- Visitors are limited to 30 questions per 10 minutes. Conversations are not stored or logged. It cannot see or change accounts.
+
 ## Security notes
 
 - **Admins & privileges** — the super admin (created with `npm run admin:create`) manages every other

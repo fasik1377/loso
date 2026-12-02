@@ -35,6 +35,7 @@ import { CompanyJobsBoard } from "@/components/marketplace/company-jobs-board";
 import { AdCarouselSlot } from "@/components/marketplace/ad-carousel-slot";
 import { TopRatedShowcase } from "@/components/marketplace/spotlight";
 import { SpotlightPopup, type SpotlightItem } from "@/components/marketplace/spotlight-popup";
+import { AssistantChat } from "@/components/marketplace/assistant-chat";
 import { CategoryMarquee } from "@/components/marketplace/category-marquee";
 import { Reveal } from "@/components/ui/reveal";
 import { CountUp } from "@/components/ui/count-up";
@@ -333,6 +334,7 @@ async function HomePageContent() {
       </section>
 
       <SpotlightPopup items={spotlight} t={t.spotlight} />
+      <AssistantChat />
     </>
   );
 }
