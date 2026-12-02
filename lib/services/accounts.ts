@@ -41,7 +41,8 @@ export async function ensureRegistrationPayment(userId: string, roles: readonly 
   if (!requiresRegistrationFee(roles)) return false;
   if (await db.registrationPayment.count({ where: { userId } })) return false;
   const settings = await getSettings();
-  const amount = registrationFeeFor(roles, settings);
+  const company = roles.includes("EMPLOYER") ? await db.company.findFirst({ where: { ownerId: userId }, select: { sizeBand: true } }) : null;
+  const amount = registrationFeeFor(roles, settings, company?.sizeBand);
   await db.registrationPayment
     .create({ data: { userId, amountMinor: amount, currency: settings.registrationFeeCurrency, status: amount === 0 ? "WAIVED" : "AWAITING_PAYMENT" } })
     .catch(() => undefined); // created at the same moment by another request (unique userId): fine

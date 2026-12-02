@@ -6,8 +6,8 @@ export const metadata: Metadata = { title: "Help center" };
 
 const FAQ = [
   {
-    q: "Why do workers pay a registration fee?",
-    a: "The fee covers manual verification of each worker's identity and documents. The amount is set by Looso administrators and shown on your account status page before you pay.",
+    q: "What does Looso cost?",
+    a: "Job seekers and workers pay a one-time 200 ETB lifetime membership: no renewals, and applying for jobs is always free. Employers register for free; company verification is a one-time 300 ETB (1–99 employees) or 500 ETB (100+). Job posting subscriptions, ads and promotions are optional and listed on the Pricing page (/pricing).",
   },
   {
     q: "How long does verification take?",

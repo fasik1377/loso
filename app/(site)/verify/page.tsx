@@ -17,7 +17,7 @@ async function VerifyPageContent() {
   return (
     <ProsePage title="How verification works" intro="An administrator verifies every job seeker and employer before they can use Looso.">
       <h2>Workers</h2>
-      <p>Workers pay a registration fee and upload an identity document. Staff confirm the payment and review the document as two separate checks; only when both pass is the account activated.</p>
+      <p>Workers pay a one-time lifetime membership and upload an identity document. Staff confirm the payment and review the document as two separate checks; only when both pass is the account activated.</p>
       <h2>Employers</h2>
       <p>Employers upload a business license or registration document after signing up. An administrator must verify it before the employer account can be used to post jobs.</p>
       <h2>Customers</h2>

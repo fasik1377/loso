@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Banknote, CheckCircle2, ChevronDown, Circle, ExternalLink, IdCard, UserCheck, UserX } from "lucide-react";
 import { PAYMENT_METHODS, PAYMENT_METHOD_LABELS } from "@/lib/domain/payment-methods";
-import { approveMemberAction, confirmIdentityAction, denyMemberAction, recordPaymentAction } from "@/lib/actions/user-admin";
+import { approveMemberAction, confirmIdentityAction, denyMemberAction, recordPaymentAction, sponsorMembershipAction } from "@/lib/actions/user-admin";
 import { ActionForm, SubmitButton, inputClass } from "@/components/ui/form";
 import { cx } from "@/components/ui/primitives";
 
@@ -13,7 +13,7 @@ type StepKey = "fee" | "id" | "approve";
 export interface MemberStepsProps {
   userId: string;
   firstName: string;
-  fee: { state: StepState; summary: string; due: boolean; amount: string | null; reportedMethod: string | null; canConfirm: boolean };
+  fee: { state: StepState; summary: string; due: boolean; amount: string | null; reportedMethod: string | null; canConfirm: boolean; canSponsor?: boolean };
   identity: { state: StepState; summary: string; docsWaiting: boolean; docs: { id: string; label: string; href: string | null }[] };
 }
 
@@ -89,6 +89,7 @@ function FeePanel({ userId, fee }: { userId: string; fee: MemberStepsProps["fee"
   if (fee.state === "done") return <Done>{fee.due ? "Registration fee confirmed." : fee.summary}</Done>;
   if (!fee.canConfirm) return <p className="text-sm text-muted">The fee must be confirmed by an admin who handles payments.</p>;
   return (
+    <div className="space-y-4">
     <ActionForm action={recordPaymentAction} className="space-y-3">
       <input type="hidden" name="id" value={userId} />
       <label className="block text-sm">
@@ -104,6 +105,14 @@ function FeePanel({ userId, fee }: { userId: string; fee: MemberStepsProps["fee"
       </SubmitButton>
       <p className="text-xs text-muted">Only confirm money you actually received. A receipt is issued and recorded with your name.</p>
     </ActionForm>
+    {fee.canSponsor && (
+      <ActionForm action={sponsorMembershipAction} className="space-y-2 border-t border-line pt-3">
+        <input type="hidden" name="id" value={userId} />
+        <p className="text-xs text-muted">Or, for a selected job seeker: no payment, free for life.</p>
+        <SubmitButton size="sm" variant="outline" pendingText="Saving…">Grant sponsored lifetime membership</SubmitButton>
+      </ActionForm>
+    )}
+    </div>
   );
 }
 

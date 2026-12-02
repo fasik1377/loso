@@ -21,7 +21,7 @@ export async function GET() {
     can("verifications.review") ? db.verificationSubmission.count({ where: { status: "SUBMITTED" } }) : zero,
     can("support.chat") ? supportWaitingCount() : zero,
     can("reports.handle") ? db.report.count({ where: { status: "OPEN" } }) : zero,
-    can("payments.review") ? db.jobPostingPlan.count({ where: { status: "UNDER_REVIEW" } }) : zero,
+    can("payments.review") ? db.paidService.count({ where: { status: "UNDER_REVIEW" } }) : zero,
   ]);
   return NextResponse.json(
     { notifications, messages, leads, pendingUsers, payments, verifications, support, reports, jobPlans },

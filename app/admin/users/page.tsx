@@ -84,7 +84,7 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
             <span className="hidden text-sm font-semibold text-muted group-open:inline">Close</span>
           </summary>
           <div className="border-t border-line p-4">
-            <AddMemberForm feeText={formatMoney(settings.registrationFeeMinor, settings.registrationFeeCurrency)} employerFeeText={formatMoney(settings.employerRegistrationFeeMinor, settings.registrationFeeCurrency)} />
+            <AddMemberForm feeText={formatMoney(settings.registrationFeeMinor, settings.registrationFeeCurrency)} />
           </div>
         </details>
       )}

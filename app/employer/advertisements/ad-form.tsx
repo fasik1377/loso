@@ -1,18 +1,38 @@
 "use client";
 
+import { useState } from "react";
+import { CheckCircle2 } from "lucide-react";
 import { createAdAction } from "@/lib/actions/employer";
-import { ActionForm, Checkbox, Field, Input, SubmitButton } from "@/components/ui/form";
+import { AD_PACKAGES, AD_PACKAGE_KEYS, birr, type AdPackageKey } from "@/lib/domain/pricing";
+import { PAYMENT_METHODS, PAYMENT_METHOD_LABELS } from "@/lib/domain/payment-methods";
+import { ActionForm, Field, Input, SubmitButton, inputClass } from "@/components/ui/form";
+import { cx } from "@/components/ui/primitives";
 
-const SLOTS = [
-  { value: "HOME", label: "Homepage" },
-  { value: "JOBS", label: "Job listings" },
-  { value: "SERVICES", label: "Service listings" },
-  { value: "WORKER_PROFILE", label: "Worker profiles" },
-];
-
+/** Advertise on Looso: choose a package (Bronze … Diamond); it sets the length, placements and price. */
 export function AdForm() {
+  const [pkg, setPkg] = useState<AdPackageKey>("GOLD");
   return (
     <ActionForm action={createAdAction}>
+      <fieldset>
+        <legend className="mb-2 text-sm font-medium text-ink">Choose a package <span className="text-danger">*</span></legend>
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+          {AD_PACKAGE_KEYS.map((k) => {
+            const p = AD_PACKAGES[k];
+            const active = pkg === k;
+            return (
+              <label key={k} className={cx("flex cursor-pointer flex-col rounded-xl border p-3 transition-colors", active ? "border-brand bg-brand-50/60 ring-2 ring-brand/30" : "border-line bg-card hover:border-brand/50")}>
+                <input type="radio" name="packageKey" value={k} checked={active} onChange={() => setPkg(k)} className="sr-only" />
+                <span className="flex items-center justify-between text-sm font-semibold text-ink">
+                  {p.label} {active && <CheckCircle2 className="h-4 w-4 text-brand" aria-hidden="true" />}
+                </span>
+                <span className="text-lg font-bold text-brand">{birr(p.amount)}</span>
+                <span className="text-xs font-medium text-ink">{p.days} days</span>
+                <span className="mt-1 text-xs text-muted">{p.benefit}</span>
+              </label>
+            );
+          })}
+        </div>
+      </fieldset>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Business name" name="businessName" required>
           <Input name="businessName" required maxLength={120} />
@@ -35,20 +55,21 @@ export function AdForm() {
         <Field label="Start date" name="startsAt" required>
           <Input name="startsAt" type="date" required />
         </Field>
-        <Field label="End date" name="endsAt" required>
-          <Input name="endsAt" type="date" required />
+        <Field label="How did you pay?" name="paymentMethod" required>
+          <select name="paymentMethod" required defaultValue="" className={inputClass}>
+            <option value="" disabled>Choose…</option>
+            {PAYMENT_METHODS.map((m) => <option key={m} value={m}>{PAYMENT_METHOD_LABELS[m]}</option>)}
+          </select>
+        </Field>
+        <Field label="Transaction or receipt number (optional)" name="payerReference">
+          <Input name="payerReference" maxLength={100} />
         </Field>
       </div>
       <Field label="Banner image (optional)" name="image" hint="JPG, PNG, WebP or iPhone HEIC, max 2 MB. Recommended 600×400. No SVG/HTML.">
         <Input name="image" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif" />
       </Field>
-      <fieldset>
-        <legend className="mb-2 text-sm font-medium text-ink">Placements <span className="text-danger">*</span></legend>
-        <div className="flex flex-wrap gap-4">
-          {SLOTS.map((s) => <Checkbox key={s.value} name="slots" value={s.value} label={s.label} />)}
-        </div>
-      </fieldset>
-      <SubmitButton variant="gold" pendingText="Submitting…">Submit for review</SubmitButton>
+      <p className="text-xs text-muted">The ad runs for {AD_PACKAGES[pkg].days} days from the start date. A Looso admin checks the ad and your payment, then it goes live. Social media promotions are arranged by the Looso team.</p>
+      <SubmitButton variant="gold" pendingText="Submitting…">I have paid {birr(AD_PACKAGES[pkg].amount)}: submit my ad</SubmitButton>
     </ActionForm>
   );
 }

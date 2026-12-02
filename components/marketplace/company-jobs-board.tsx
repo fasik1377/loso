@@ -5,6 +5,8 @@ import { VerifiedBadge } from "@/components/ui/status";
 import { formatRange } from "@/lib/money";
 import { formatDate, humanize, timeAgo } from "@/lib/format";
 import { fileUrl } from "@/lib/services/files";
+import { promotionLabel } from "@/lib/domain/pricing";
+import { isPromoted } from "./cards";
 import type { Dictionary } from "@/lib/i18n/dictionaries/en";
 
 type Pro = Dictionary["home"]["pro"];
@@ -23,6 +25,8 @@ export interface BoardJob {
   deadline: Date | null;
   publishedAt: Date | null;
   isFeatured: boolean;
+  promotion?: string | null;
+  featuredUntil?: Date | null;
   company: { id: string; name: string; status: string; logoFileId: string | null; isDemo: boolean };
   location: { name: string } | null;
 }
@@ -35,6 +39,9 @@ export interface HiringCompany {
   status: string;
   isDemo: boolean;
   openCount: number;
+  /** Paid: featured business listing / premium business profile currently running. */
+  featured?: boolean;
+  premium?: boolean;
 }
 
 const FILTER_TYPES = ["FULL_TIME", "PART_TIME", "CONTRACT", "INTERNSHIP"] as const;
@@ -109,6 +116,7 @@ export function CompanyJobsBoard({ jobs, companies, t }: { jobs: BoardJob[]; com
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-sm font-medium group-hover:text-brand">{c.name}</span>
                           <span className="block truncate text-xs text-muted">
+                            {c.featured ? "Featured · " : c.premium ? "Premium · " : ""}
                             {c.openCount} {c.openCount === 1 ? t.openRole : t.openRoles}
                             {c.industry ? ` · ${c.industry}` : ""}
                           </span>
@@ -146,7 +154,7 @@ function JobRow({ job, t }: { job: BoardJob; t: Pro }) {
               {job.title}
             </Link>
           </h3>
-          {job.isFeatured && <Badge tone="gold">{t.featured}</Badge>}
+          {isPromoted(job) && <Badge tone="gold">{job.promotion ? promotionLabel(job.promotion) : t.featured}</Badge>}
         </div>
         <p className="mt-0.5 flex flex-wrap items-center gap-2 text-sm text-muted">
           <span className="inline-flex items-center gap-1">

@@ -16,6 +16,7 @@ import {
   adminUnlock,
   adminUpdateDetails,
   approveMember,
+  grantSponsoredMembership,
   confirmIdentity,
   deleteUserPermanently,
   recordPaymentReceived,
@@ -205,6 +206,7 @@ const newMemberSchema = z.object({
   fee: z.enum([...PAYMENT_METHODS, "waived", "later"]).optional(),
   companyName: z.string().trim().max(120).optional(),
   employerType: z.enum(["COMPANY", "INDIVIDUAL"]).optional(),
+  companySize: z.enum(["SMALL", "LARGE"]).optional(),
 });
 
 export async function createMemberAction(_: StaffActionResult | null, form: FormData): Promise<StaffActionResult> {
@@ -221,6 +223,7 @@ export async function createMemberAction(_: StaffActionResult | null, form: Form
       fee: form.get("fee") || undefined,
       companyName: form.get("companyName") ?? undefined,
       employerType: form.get("employerType") || undefined,
+      companySize: form.get("companySize") || undefined,
     });
     const r = await createMemberByAdmin(actor, {
       ...d,
@@ -241,5 +244,17 @@ export async function createMemberAction(_: StaffActionResult | null, form: Form
         : `${d.fullName}'s ${kind} was created and is waiting under New members (${r.pendingReason}). Share these sign-in details privately.`,
       credentials: { name: d.fullName, phone: formatPhone(d.phone), username: null, tempPassword: r.tempPassword },
     };
+  });
+}
+
+/** New members: grant a sponsored (free) lifetime membership instead of collecting the fee. */
+export async function sponsorMembershipAction(_: ActionResult | null, form: FormData): Promise<ActionResult> {
+  return safeAction(async () => {
+    const actor = await assertPermission("payments.review");
+    const id = userId(form);
+    await grantSponsoredMembership(actor, id, String(form.get("note") ?? "").trim().slice(0, 300) || undefined);
+    refresh(id);
+    revalidatePath("/admin/approvals");
+    return { ok: true, message: "Sponsored lifetime membership granted. They were notified." };
   });
 }

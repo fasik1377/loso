@@ -86,7 +86,7 @@ export default async function AdminPaymentsPage({ searchParams }: PageProps<"/ad
       <Alert title="Current registration fee">
         {settings.registrationFeeMinor === 0
           ? "Registration fee is currently waived (0). New registrations do not need to pay."
-          : `${formatMoney(settings.registrationFeeMinor, settings.registrationFeeCurrency)} for new workers, ${formatMoney(settings.employerRegistrationFeeMinor, settings.registrationFeeCurrency)} for new companies / employers.`}{" "}
+          : `${formatMoney(settings.registrationFeeMinor, settings.registrationFeeCurrency)} lifetime membership for workers; company verification 300 ETB (1–99 employees) or 500 ETB (100+).`}{" "}
         Each payment keeps the amount captured when the account was created.
       </Alert>
 

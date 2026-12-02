@@ -11,6 +11,7 @@ import { formFile, saveUpload } from "@/lib/services/files";
 import { createJob, getEmployerCompany, setJobStatus, updateApplicationStatus, updateJob } from "@/lib/services/jobs";
 import { createAdvertisement, ownerSetAdPaused } from "@/lib/services/ads";
 import { advertisementSchema, companySchema, formToObject, jobSchema, type JobInput } from "@/lib/validation/schemas";
+import { COMPANY_VERIFICATION } from "@/lib/domain/pricing";
 import { invalid, safeAction } from "./safe";
 
 export async function updateCompanyAction(_: ActionResult | null, form: FormData): Promise<ActionResult> {
@@ -34,9 +35,18 @@ export async function updateCompanyAction(_: ActionResult | null, form: FormData
         phone: d.phone ?? null,
         email: d.email ?? null,
         website: d.website ?? null,
+        ...(d.companySize ? { sizeBand: d.companySize } : {}),
         ...(logoFileId ? { logoFileId } : {}),
       },
     });
+    // Size sets the one-time verification fee: keep an unpaid fee in step with it.
+    if (d.companySize && d.companySize !== (company.sizeBand ?? "SMALL")) {
+      await db.registrationPayment.updateMany({
+        where: { userId: company.ownerId, status: { in: ["AWAITING_PAYMENT", "REJECTED"] } },
+        data: { amountMinor: COMPANY_VERIFICATION[d.companySize] },
+      });
+      revalidatePath("/account-status");
+    }
     revalidatePath("/employer/company");
     return { ok: true, message: "Company profile saved." };
   });
@@ -122,7 +132,7 @@ export async function createAdAction(_: ActionResult | null, form: FormData): Pr
   return safeAction(async () => {
     const user = await assertActive();
     await rateLimit(`ad:${user.id}`, 10, 24 * 60 * 60);
-    const parsed = advertisementSchema.safeParse(formToObject(form, ["slots"]));
+    const parsed = advertisementSchema.safeParse(formToObject(form));
     if (!parsed.success) return invalid(parsed.error);
     const image = formFile(form, "image");
     const imageFileId = image ? await saveUpload(image, "AD_BANNER", user.id) : null;

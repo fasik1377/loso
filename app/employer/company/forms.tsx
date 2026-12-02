@@ -10,7 +10,7 @@ export function CompanyForm({
   defaults,
 }: {
   locations: { value: string; label: string }[];
-  defaults: { name: string; description: string; industry: string; address: string; locationId: string; phone: string; email: string; website: string; logoUrl: string | null };
+  defaults: { companySize: string; name: string; description: string; industry: string; address: string; locationId: string; phone: string; email: string; website: string; logoUrl: string | null };
 }) {
   return (
     <ActionForm action={updateCompanyAction}>
@@ -23,6 +23,12 @@ export function CompanyForm({
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Company name" name="name" required>
           <Input name="name" defaultValue={defaults.name} required maxLength={120} />
+        </Field>
+        <Field label="Company size" name="companySize" hint="Sets your verification fee, plan price and vacancy limit.">
+          <select name="companySize" defaultValue={defaults.companySize} className="block w-full rounded-lg border border-line bg-card px-3 py-2 text-sm text-ink">
+            <option value="SMALL">1–99 employees</option>
+            <option value="LARGE">100+ employees</option>
+          </select>
         </Field>
         <Field label="Industry" name="industry">
           <Input name="industry" defaultValue={defaults.industry} maxLength={80} />

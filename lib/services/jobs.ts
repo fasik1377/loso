@@ -1,6 +1,6 @@
 import "server-only";
 import type { z } from "zod";
-import { jobsVisible } from "@/lib/domain/job-plans";
+import { jobVisible, vacancyLimit } from "@/lib/domain/job-plans";
 import { db } from "@/lib/db";
 import { AppError, conflict, forbidden, notFound } from "@/lib/errors";
 import { audit } from "@/lib/audit";
@@ -122,10 +122,34 @@ export async function createStaffJob(
   });
 }
 
+/**
+ * Active-vacancy limit of the job posting subscription: 5 open jobs for companies with 1–99
+ * employees, 20 for 100+. Jobs with their own paid single post (100 ETB / 30 days) don't count.
+ */
+export async function assertVacancyRoom(company: { id: string; sizeBand: string | null; isDemo: boolean }, exceptJobId?: string) {
+  if (company.isDemo) return;
+  const limit = vacancyLimit(company.sizeBand);
+  const now = new Date();
+  const open = await db.job.count({
+    where: {
+      companyId: company.id,
+      status: { in: ["PUBLISHED", "PENDING_REVIEW"] },
+      ...(exceptJobId ? { id: { not: exceptJobId } } : {}),
+      OR: [{ paidUntil: null }, { paidUntil: { isSet: false } }, { paidUntil: { lte: now } }],
+    },
+  });
+  if (open >= limit) {
+    throw new AppError(
+      `Your plan allows up to ${limit} active vacancies at a time. Close or pause a vacancy first, or keep this one as a draft and pay for a single job post (100 ETB / 30 days).`,
+    );
+  }
+}
+
 export async function createJob(user: SessionUser, d: JobData, publish: boolean) {
   const company = await getEmployerCompany(user.id);
   if (!company) throw new AppError("Create your company profile first.");
   if (d.deadline && d.deadline < new Date()) throw new AppError("The deadline must be in the future.");
+  if (publish) await assertVacancyRoom(company);
   const status: JobStatus = publish ? await publishTarget(company.status) : "DRAFT";
   const job = await db.job.create({
     data: {
@@ -165,6 +189,9 @@ export async function setJobStatus(user: SessionUser, jobId: string, requested: 
   const job = await assertJobOwnership(user, jobId);
   let to = requested;
   if (!employerCanSetJobStatus(job.status, requested)) throw conflict(`Cannot change a ${job.status.toLowerCase()} job to ${requested.toLowerCase()}.`);
+  if (requested === "PUBLISHED" && job.status !== "PUBLISHED" && !(job.paidUntil && job.paidUntil > new Date())) {
+    await assertVacancyRoom(job.company, job.id);
+  }
   if (requested === "PUBLISHED") {
     if (job.deadline && job.deadline < new Date()) throw new AppError("Set a future deadline before publishing or renewing this job.");
     to = job.status === "PAUSED" ? "PUBLISHED" : await publishTarget(job.company.status);
@@ -184,10 +211,13 @@ export async function setJobStatus(user: SessionUser, jobId: string, requested: 
 export function publicJobWhere(now: Date = new Date()): Prisma.JobWhereInput {
   return {
     status: "PUBLISHED",
-    // No deadline (stored as null, or never written by older/imported records) or not yet passed.
-    OR: [{ deadline: null }, { deadline: { isSet: false } }, { deadline: { gte: now } }],
-    // Only companies with a paid, admin-approved job posting plan (demo listings are exempt).
-    company: { status: { notIn: ["SUSPENDED", "REJECTED"] }, OR: [{ isDemo: true }, { jobsVisibleUntil: { gt: now } }] },
+    company: { status: { notIn: ["SUSPENDED", "REJECTED"] } },
+    AND: [
+      // No deadline (stored as null, or never written by older/imported records) or not yet passed.
+      { OR: [{ deadline: null }, { deadline: { isSet: false } }, { deadline: { gte: now } }] },
+      // Paid: the company's job posting subscription, or this job's own single post (demo listings are exempt).
+      { OR: [{ company: { isDemo: true } }, { company: { jobsVisibleUntil: { gt: now } } }, { paidUntil: { gt: now } }] },
+    ],
   };
 }
 
@@ -244,7 +274,7 @@ export async function applyToJob(user: SessionUser, d: z.output<typeof applicati
   const accepts = jobAcceptsApplications(job);
   if (!accepts.ok) throw conflict(accepts.reason);
   if (job.company.ownerId === user.id) throw forbidden("You cannot apply to your own job.");
-  if (!jobsVisible(job.company)) throw conflict("This job is not open for applications right now.");
+  if (!jobVisible(job, job.company)) throw conflict("This job is not open for applications right now.");
 
   if (d.resumeId) {
     const resume = await db.resume.findFirst({ where: { id: d.resumeId, userId: user.id } });

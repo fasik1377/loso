@@ -84,7 +84,7 @@ export default async function AdminOverviewPage() {
         })
       : Promise.resolve([]),
     can("support.chat") ? supportWaitingCount() : Promise.resolve(0),
-    can("payments.review") ? db.jobPostingPlan.count({ where: { status: "UNDER_REVIEW" } }) : Promise.resolve(0),
+    can("payments.review") ? db.paidService.count({ where: { status: "UNDER_REVIEW" } }) : Promise.resolve(0),
   ]);
 
   const queues: { href: string; label: string; count: number; perm: Permission; icon: ReactNode }[] = [
@@ -105,8 +105,8 @@ export default async function AdminOverviewPage() {
   const approveTiles = (
     [
       { href: "/admin/approvals", title: "New members", description: "Approve or deny new workers and employers.", count: pendingUsers.length, perm: "verifications.review", icon: <UserCheck className="h-5 w-5" />, doneText: "Nobody waiting" },
-      { href: "/admin/payments", title: "Registration fees", description: "Confirm workers' (200 birr) and companies' (500 birr) fees, cash or transfer.", count: pendingPayments, perm: "payments.review", icon: <CreditCard className="h-5 w-5" />, doneText: "No fees to confirm" },
-      { href: "/admin/job-plans", title: "Company job plans", description: "Confirm company payments so their jobs go live.", count: pendingJobPlans, perm: "payments.review", icon: <Receipt className="h-5 w-5" />, doneText: "No payments waiting" },
+      { href: "/admin/payments", title: "Registration fees", description: "Worker memberships (200 ETB) and company verification (300 / 500 ETB).", count: pendingPayments, perm: "payments.review", icon: <CreditCard className="h-5 w-5" />, doneText: "No fees to confirm" },
+      { href: "/admin/job-plans", title: "Paid services", description: "Subscriptions, single job posts, featured jobs and listings.", count: pendingJobPlans, perm: "payments.review", icon: <Receipt className="h-5 w-5" />, doneText: "No payments waiting" },
       { href: "/admin/verifications", title: "ID & company documents", description: "Check uploaded IDs and business licences.", count: pendingUserVerifications + pendingCompanyVerifications, perm: "verifications.review", icon: <FileCheck2 className="h-5 w-5" />, doneText: "No documents waiting" },
     ] satisfies Tile[]
   ).filter((t) => can(t.perm));
@@ -308,7 +308,7 @@ async function Analytics({ viewer }: { viewer: SessionUser }) {
     seeMoney
       ? db.paymentTransaction.findMany({ where: { status: "SUCCEEDED", purpose: "REGISTRATION", createdAt: { gte: monthStart } }, select: { amountMinor: true, verifiedAt: true, createdAt: true }, take: 10_000 })
       : Promise.resolve([]),
-    seeMoney ? db.jobPostingPlan.findMany({ where: { status: "ACTIVE", reviewedAt: { gte: monthStart } }, select: { amountMinor: true, reviewedAt: true }, take: 10_000 }) : Promise.resolve([]),
+    seeMoney ? db.paidService.findMany({ where: { status: "ACTIVE", reviewedAt: { gte: monthStart } }, select: { amountMinor: true, reviewedAt: true }, take: 10_000 }) : Promise.resolve([]),
     db.job.groupBy({ by: ["status"], _count: true }),
   ]).catch((e: unknown) => {
     console.error("[admin] statistics could not load:", e instanceof Error ? e.message.slice(0, 200) : e);
@@ -413,14 +413,14 @@ async function Analytics({ viewer }: { viewer: SessionUser }) {
           <Card>
             <CardBody>
               <ChartHeader title="Money received" subtitle={`Confirmed payments per month · last ${MONTHS} months (birr)`} total={Math.round(moneyTotal / 100)} />
-              <StackedMonthBars series={["Registration fees", "Company job plans"]} months={moneyMonths} currency="ETB" />
+              <StackedMonthBars series={["Memberships & verification", "Paid services"]} months={moneyMonths} currency="ETB" />
             </CardBody>
           </Card>
         )}
         {seeMoney && (
           <Card>
             <CardBody>
-              <ChartHeader title="Registration fees" subtitle="Workers' and companies' one-time fee, by state" total={fee(["VERIFIED", "UNDER_REVIEW", "AWAITING_PAYMENT", "REJECTED", "WAIVED"])} />
+              <ChartHeader title="Membership & verification fees" subtitle="One-time fees (workers 200 ETB, companies 300 / 500 ETB), by state" total={fee(["VERIFIED", "UNDER_REVIEW", "AWAITING_PAYMENT", "REJECTED", "WAIVED"])} />
               <Donut
                 centerLabel="members"
                 rows={[

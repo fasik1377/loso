@@ -1,4 +1,5 @@
 import { PAYMENT_METHODS } from "@/lib/domain/payment-methods";
+import { AD_PACKAGE_KEYS } from "@/lib/domain/pricing";
 import { z } from "zod";
 import { normalizePhone } from "@/lib/phone";
 
@@ -56,6 +57,8 @@ export const registerSchema = z
     offersServices: z.boolean().default(false),
     employerType: z.enum(["INDIVIDUAL", "COMPANY"]).optional(),
     companyName: optionalText(120),
+    /** Sets the company verification fee (300 / 500 ETB), subscription price and vacancy limit. */
+    companySize: z.enum(["SMALL", "LARGE"]).optional(),
     acceptTerms: z.literal(true, { error: "You must accept the terms and privacy policy" }),
   })
   .superRefine((d, ctx) => {
@@ -142,6 +145,7 @@ export const workerServiceSchema = z
 
 export const companySchema = z.object({
   name: trimmed(120).min(2),
+  companySize: z.enum(["SMALL", "LARGE"]).optional(),
   description: optionalText(3000),
   industry: optionalText(80),
   address: optionalText(200),
@@ -275,10 +279,12 @@ export const advertisementSchema = z
     body: optionalText(200),
     destinationUrl: optionalText(300),
     startsAt: z.string().min(1, "Choose a start date").transform((v) => new Date(`${v}T00:00:00`)),
-    endsAt: z.string().min(1, "Choose an end date").transform((v) => new Date(`${v}T23:59:59`)),
-    slots: z.array(z.enum(["HOME", "JOBS", "SERVICES", "WORKER_PROFILE"])).min(1, "Choose at least one placement"),
+    /** Bronze … Diamond: sets the length, placements and price (lib/domain/pricing.ts). */
+    packageKey: z.enum(AD_PACKAGE_KEYS, { message: "Choose a package" }),
+    paymentMethod: z.enum(PAYMENT_METHODS, { message: "Choose how you paid" }),
+    payerReference: optionalText(100),
   })
-  .refine((d) => d.endsAt > d.startsAt, { path: ["endsAt"], message: "End date must be after the start date" });
+  .refine((d) => d.startsAt.getTime() >= new Date().setHours(0, 0, 0, 0), { path: ["startsAt"], message: "The start date can't be in the past" });
 
 /** Ad content shared by "post" and "edit" (admin). */
 const staffAdContent = z.object({

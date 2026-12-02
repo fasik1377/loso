@@ -13,9 +13,9 @@ import { Field, inputClass } from "@/components/ui/form";
 type AccountType = RegisterInput["accountType"];
 
 const TYPES: { value: AccountType; title: string; text: string; icon: typeof User }[] = [
-  { value: "WORKER", title: "Worker / Job seeker", text: "Find jobs or offer your services. Registration fee + admin verification required.", icon: Briefcase },
+  { value: "WORKER", title: "Worker / Job seeker", text: "Find jobs or offer your services. One-time 200 ETB lifetime membership + admin verification.", icon: Briefcase },
   { value: "CUSTOMER", title: "Customer", text: "Free and instant. Chat with workers, track jobs and leave reviews.", icon: User },
-  { value: "EMPLOYER", title: "Employer / Company", text: "Post vacancies and recruit. One-time registration fee + business licence check by an admin.", icon: Building2 },
+  { value: "EMPLOYER", title: "Employer / Company", text: "Free to register. One-time company verification (300 / 500 ETB) and a job posting plan.", icon: Building2 },
 ];
 
 export function RegisterForm({ initialType, next, defaultPhone }: { initialType: AccountType; next?: string; defaultPhone?: string }) {
@@ -30,7 +30,7 @@ export function RegisterForm({ initialType, next, defaultPhone }: { initialType:
     formState: { errors },
   } = useForm<RegisterInput>({
     resolver: zodResolver(registerSchema),
-    defaultValues: { accountType: initialType, seeksJobs: true, offersServices: true, employerType: "COMPANY", ...(defaultPhone ? { phone: defaultPhone } : {}) },
+    defaultValues: { accountType: initialType, seeksJobs: true, offersServices: true, employerType: "COMPANY", companySize: "SMALL", ...(defaultPhone ? { phone: defaultPhone } : {}) },
   });
   const type = watch("accountType");
   const [phoneStatus, setPhoneStatus] = useState<"idle" | "checking" | "taken" | "available">("idle");
@@ -168,12 +168,18 @@ export function RegisterForm({ initialType, next, defaultPhone }: { initialType:
           <Field label="Company or business name" name="companyName" required error={err("companyName")}>
             <input id="companyName" className={inputClass} aria-invalid={!!errors.companyName} {...register("companyName")} />
           </Field>
+          <Field label="Company size" name="companySize" hint="Sets your verification fee, plan price and how many vacancies you can post.">
+            <select id="companySize" className={inputClass} {...register("companySize")}>
+              <option value="SMALL">1–99 employees</option>
+              <option value="LARGE">100+ employees</option>
+            </select>
+          </Field>
         </div>
       )}
 
       {type === "EMPLOYER" && (
         <p className="rounded-lg bg-gold-50 px-4 py-3 text-xs text-ink">
-          After registering, pay the one-time company registration fee and upload your business license. Your employer account becomes usable once a Looso administrator confirms both. To show your jobs to workers you then choose a job posting plan (200 birr per month or 1,000 birr per year).
+          Registering as an employer is free. To verify your company, pay the one-time verification fee (300 ETB for 1–99 employees, 500 ETB for 100+) and upload your business license; a Looso administrator confirms both. To show jobs to workers, choose a job posting subscription or pay for a single job post (100 ETB / 30 days). <Link href="/pricing" className="font-semibold underline">See all prices</Link>.
         </p>
       )}
 

@@ -12,6 +12,7 @@ export const sid: Dictionary = {
     findJobs: "Loosa hasi",
     findServices: "Owaatto hasi",
     howItWorks: "Hattoo loossanno",
+    pricing: "Pricing",
     help: "Kaa'lo",
     signIn: "Eli",
     join: "Looso ledi",
@@ -211,8 +212,8 @@ export const sid: Dictionary = {
     ],
     howEmployersTitle: "Loosiisaano nna maamileewara",
     howEmployersSteps: [
-      "Loosiisaano borreessamanno, mitto yanna 500 birri kaffalanno nna gashshaanchu buuxxora daddalu fajjo soyitanno.",
-      "Fajjamino gedensaanni loosu soyshshu paakeeje doori (aganinni 200 birri woy diru 1,000 birri) nna banaamino loosa soyi.",
+      "Loosiisaano mittu duduba borreessamanno; dirijjite mitto yanna buuxxitanno (300 birri, 100 roorante loosaano afiˀrinoha 500 birri) nna daddalu fajjo soyitanno.",
+      "Loosu soyshshu paakeeje doori (aganinni 200 birrinni ka'e) woy mitte loosu soyshshora 100 birri kaffali, nna banaamino loosa soyi.",
       "Xaadanno manna la'i woy owaattote xaaxo soy nna Loosi giddo hasaawi.",
       "Maamileewa gumulamino owaatto ilaallanno; qaxaramino loosaano loosiisaancho ilaallanno.",
     ],

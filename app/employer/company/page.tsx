@@ -56,6 +56,7 @@ export default async function CompanyPage() {
               name: company.name,
               description: company.description ?? "",
               industry: company.industry ?? "",
+              companySize: company.sizeBand ?? "SMALL",
               address: company.address ?? "",
               locationId: company.locationId ?? "",
               phone: company.phone ?? "",

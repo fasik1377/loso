@@ -1,7 +1,7 @@
 import "server-only";
 import { formatMoney } from "@/lib/money";
 import type { PlatformSettings } from "@/lib/settings";
-import { JOB_PLANS } from "@/lib/domain/job-plans";
+import { AD_PACKAGES, AD_PACKAGE_KEYS, COMPANY_VERIFICATION, FEATURED_LISTING, FEATURED_PROVIDER, JOB_PROMOTIONS, JOB_PROMOTION_KEYS, PREMIUM_PROFILE, SINGLE_JOB_POST, SUBSCRIPTION, birr } from "@/lib/domain/pricing";
 
 /**
  * What the website assistant knows about Looso. Kept as one stable text so the API can cache it;
@@ -19,15 +19,15 @@ The site is available in English, Amharic (አማርኛ) and Sidaamu Afoo (langu
 
 # Account types and sign-up (Join Looso / "Create an account" at /register)
 - Customer: free, active right away.
-- Worker / job seeker: pays a one-time worker registration fee, uploads a National ID (Fayda), Kebele ID, passport or driving licence, and is approved by a Looso administrator. Workers can choose "I offer services to customers" (to be listed for customers) and/or "I'm looking for a job". In the sign-up steps they can also add their price, the Hawassa areas they work in, and photos of their work. iPhone photos (HEIC) are accepted.
-- Company / employer: pays a one-time company registration fee and uploads a business licence or registration certificate; an administrator approves both.
+- Worker / job seeker: pays a one-time lifetime membership (never renewed; applying for jobs is always free), uploads a National ID (Fayda), Kebele ID, passport or driving licence, and is approved by a Looso administrator. Workers can choose "I offer services to customers" (to be listed for customers) and/or "I'm looking for a job". In the sign-up steps they can also add their price, the Hawassa areas they work in, and photos of their work. iPhone photos (HEIC) are accepted.
+- Company / employer: registering is free; verifying the company is a one-time fee by company size, plus uploading a business licence or registration certificate; an administrator approves both. The company chooses its size (1–99 or 100+ employees) at sign-up.
 After signing up, the "Account status" page (/account-status) shows each step: pay the fee, verify identity or company, then admin approval. People are notified when approved.
 
 # Paying fees
 Fees are paid manually (cash at the Looso office, bank transfer or Telebirr transfer). After paying, the person presses "I have paid" on the Account status page and an administrator confirms the payment. Online card checkout is not available yet. The official account numbers are shown under "How to pay" on the Account status page.
 
-# Company job posting plans
-A company's job posts are shown to workers only while the company has an active job posting plan, bought from "Job posting plan" in the employer menu (/employer/plan) and confirmed by an admin. Renewing early adds the time after the current end date.
+# Company job posting
+A company's job posts are shown to workers while the company has an active job posting subscription, or (without a subscription) for 30 days after paying for a single job post. Both, and all promotions, are bought from "Plans & promotions" in the employer menu (/employer/plan) and confirmed by an admin. Subscriptions allow unlimited standard posts within an active-vacancy limit. Renewing early adds the time after the current end date. Ads are created under "Advertising" (/employer/advertisements). Full price list: /pricing.
 
 # Finding things
 - Browse jobs: /jobs (search by title, category, Hawassa area, job type).
@@ -48,9 +48,15 @@ export function assistantCurrentValues(settings: PlatformSettings): string {
   const money = (minor: number) => (minor === 0 ? "currently waived (free)" : formatMoney(minor, settings.registrationFeeCurrency));
   const lines = [
     "# Current values (from Looso's settings)",
-    `- Worker registration fee: ${money(settings.registrationFeeMinor)} (one time).`,
-    `- Company / employer registration fee: ${money(settings.employerRegistrationFeeMinor)} (one time).`,
-    `- Job posting plan: ${JOB_PLANS.MONTHLY.blurb}, or ${JOB_PLANS.YEARLY.blurb}.`,
+    "All prices are in Ethiopian Birr (ETB) and are introductory prices that may be revised later.",
+    `- Job seeker / worker lifetime membership: ${money(settings.registrationFeeMinor)}, one time, never renewed. Free after that: profile, CV upload, job search and applications, registering skills and services, CV improvement. Selected job seekers may get a sponsored (free) membership.`,
+    `- Employer registration: free. Company verification (one time): ${birr(COMPANY_VERIFICATION.SMALL)} for 1–99 employees, ${birr(COMPANY_VERIFICATION.LARGE)} for 100+ employees.`,
+    `- Job posting subscription, 1–99 employees: ${birr(SUBSCRIPTION.SMALL.MONTHLY)} per month or ${birr(SUBSCRIPTION.SMALL.YEARLY)} per year, up to ${SUBSCRIPTION.SMALL.maxVacancies} active vacancies.`,
+    `- Job posting subscription, 100+ employees: ${birr(SUBSCRIPTION.LARGE.MONTHLY)} per month or ${birr(SUBSCRIPTION.LARGE.YEARLY)} per year, up to ${SUBSCRIPTION.LARGE.maxVacancies} active vacancies.`,
+    `- Single job post without a subscription: ${birr(SINGLE_JOB_POST.amount)} for ${SINGLE_JOB_POST.days} days.`,
+    `- Ad packages: ${AD_PACKAGE_KEYS.map((k) => `${AD_PACKAGES[k].label} ${AD_PACKAGES[k].days} days ${birr(AD_PACKAGES[k].amount)} (${AD_PACKAGES[k].benefit})`).join("; ")}.`,
+    `- Featured job promotion: ${JOB_PROMOTION_KEYS.map((k) => `${JOB_PROMOTIONS[k].label} ${JOB_PROMOTIONS[k].days} days ${birr(JOB_PROMOTIONS[k].amount)}`).join("; ")}.`,
+    `- Premium business profile: ${birr(PREMIUM_PROFILE.MONTHLY)} per month or ${birr(PREMIUM_PROFILE.YEARLY)} per year. Featured service provider: ${birr(FEATURED_PROVIDER.amount)} for ${FEATURED_PROVIDER.days} days. Featured business listing: ${birr(FEATURED_LISTING.amount)} for ${FEATURED_LISTING.days} days. Recruitment assistance and bulk hiring: custom pricing (contact Looso).`,
     settings.supportPhone ? `- Support phone: ${settings.supportPhone}` : "- Support phone: not published; use Chat with Looso Support or /contact.",
     settings.supportEmail ? `- Support email: ${settings.supportEmail}` : "",
   ];

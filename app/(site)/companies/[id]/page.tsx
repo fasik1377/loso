@@ -53,6 +53,8 @@ async function CompanyPageContent({ params }: PageProps<"/companies/[id]">) {
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-2xl font-bold text-ink">{company.name}</h1>
                 {company.isDemo ? <Badge tone="warning">Demo company</Badge> : company.status === "APPROVED" ? <VerifiedBadge label="Verified employer" /> : <Badge>Not yet verified</Badge>}
+                {company.premiumUntil && company.premiumUntil > new Date() && <Badge tone="gold">Premium business</Badge>}
+                {company.featuredUntil && company.featuredUntil > new Date() && <Badge tone="brand">Featured</Badge>}
               </div>
               <div className="mt-2"><Rating average={company.ratingAverage} count={company.ratingCount} /></div>
               <div className="mt-2 flex flex-wrap gap-4 text-sm text-muted">

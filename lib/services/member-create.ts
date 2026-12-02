@@ -29,6 +29,7 @@ export interface NewMemberInput {
   idCheckedInPerson?: boolean;
   // Employer
   companyName?: string;
+  companySize?: "SMALL" | "LARGE";
   employerType?: "COMPANY" | "INDIVIDUAL";
   licenceChecked?: boolean;
 }
@@ -72,7 +73,7 @@ export async function createMemberByAdmin(actor: SessionUser, d: NewMemberInput)
   // Registration fee: workers and companies/employers (each with its own amount).
   if (d.type === "WORKER" || d.type === "EMPLOYER") {
     const settings = await getSettings();
-    const amount = registrationFeeFor([d.type], settings);
+    const amount = registrationFeeFor([d.type], settings, d.companySize);
     const noFee = amount === 0;
     await db.registrationPayment.create({
       data: {
@@ -108,6 +109,7 @@ export async function createMemberByAdmin(actor: SessionUser, d: NewMemberInput)
         ownerId: user.id,
         name,
         slug: `${slugify(name) || "company"}-${user.id.slice(-6)}`,
+        sizeBand: d.companySize ?? "SMALL",
         status: d.licenceChecked ? "APPROVED" : "PENDING_REVIEW",
         ...(d.licenceChecked ? { verifiedAt: new Date(), verifiedById: actor.id } : {}),
       },

@@ -61,7 +61,7 @@ async function ApprovalsContent({ searchParams }: PageProps<"/admin/approvals">)
         roles: { select: { role: true } },
         profile: { select: { nationalIdSubmittedAt: true, nationalIdType: true, nationalIdFrontFileId: true, nationalIdBackFileId: true } },
         documents: { select: { id: true, title: true, fileId: true }, take: 6 },
-        ownedCompanies: { select: { name: true }, take: 1 },
+        ownedCompanies: { select: { name: true, sizeBand: true }, take: 1 },
         workerProfile: {
           select: {
             headline: true,
@@ -168,7 +168,7 @@ async function ApprovalsContent({ searchParams }: PageProps<"/admin/approvals">)
             // Workers (200 birr) and companies/employers (500 birr) pay a one-time registration fee.
             const needsFee = requiresRegistrationFee(roles);
             const pay = m.registrationPayments[0] ?? null;
-            const feeText = formatMoney(pay?.amountMinor ?? registrationFeeFor(roles, settings), pay?.currency ?? settings.registrationFeeCurrency);
+            const feeText = formatMoney(pay?.amountMinor ?? registrationFeeFor(roles, settings, m.ownedCompanies[0]?.sizeBand), pay?.currency ?? settings.registrationFeeCurrency);
             const reported = pay?.transactions[0] ?? null;
             const feePaid = !needsFee || pay?.status === "VERIFIED" || pay?.status === "WAIVED";
             const v = m.verifications[0] ?? null;
@@ -226,11 +226,12 @@ async function ApprovalsContent({ searchParams }: PageProps<"/admin/approvals">)
                       firstName={m.fullName.split(" ")[0]}
                       fee={{
                         state: needsFee ? fee : "done",
-                        summary: !needsFee ? "No fee" : pay?.status === "WAIVED" ? "Fee waived" : feePaid ? `${feeText} paid` : reported ? `Says paid: ${paymentMethodLabel(reported.method)}` : `${feeText} not confirmed`,
+                        summary: !needsFee ? "No fee" : pay?.status === "WAIVED" ? "Sponsored / waived" : feePaid ? `${feeText} paid` : reported ? `Says paid: ${paymentMethodLabel(reported.method)}` : `${feeText} not confirmed`,
                         due: needsFee,
                         amount: feeText,
                         reportedMethod: reported?.method ?? null,
                         canConfirm: canConfirmPay,
+                        canSponsor: canConfirmPay && roles.includes("WORKER") && !feePaid,
                       }}
                       identity={{
                         state: id,

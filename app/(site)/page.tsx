@@ -30,7 +30,7 @@ import { SitePageSkeleton } from "@/components/layout/site-page-skeleton";
 import { HeroSearch } from "@/components/marketplace/hero-search";
 import { HeroStageProvider, StageCaption, StagePhotos } from "@/components/marketplace/hero-stage";
 import { CategoryIcon } from "@/components/marketplace/category-icon";
-import { WorkerCard } from "@/components/marketplace/cards";
+import { WorkerCard, isFeaturedWorker } from "@/components/marketplace/cards";
 import { CompanyJobsBoard } from "@/components/marketplace/company-jobs-board";
 import { AdCarouselSlot } from "@/components/marketplace/ad-carousel-slot";
 import { TopRatedShowcase } from "@/components/marketplace/spotlight";
@@ -54,18 +54,24 @@ async function hiringCompanies() {
     where: professionalJobWhere(),
     _count: { _all: true },
     orderBy: { _count: { companyId: "desc" } },
-    take: 5,
+    take: 12,
   });
   if (groups.length === 0) return [];
   const companies = await db.company.findMany({
     where: { id: { in: groups.map((g) => g.companyId) } },
-    select: { id: true, name: true, industry: true, logoFileId: true, status: true, isDemo: true },
+    select: { id: true, name: true, industry: true, logoFileId: true, status: true, isDemo: true, premiumUntil: true, featuredUntil: true },
   });
   const byId = new Map(companies.map((c) => [c.id, c]));
-  return groups.flatMap((g) => {
-    const c = byId.get(g.companyId);
-    return c ? [{ ...c, openCount: g._count._all }] : [];
-  });
+  const now = new Date();
+  // Featured business listings first, then premium profiles, then by open roles.
+  const rank = (c: { featuredUntil: Date | null; premiumUntil: Date | null }) => (c.featuredUntil && c.featuredUntil > now ? 2 : 0) + (c.premiumUntil && c.premiumUntil > now ? 1 : 0);
+  return groups
+    .flatMap((g) => {
+      const c = byId.get(g.companyId);
+      return c ? [{ ...c, openCount: g._count._all, featured: !!(c.featuredUntil && c.featuredUntil > now), premium: !!(c.premiumUntil && c.premiumUntil > now) }] : [];
+    })
+    .sort((a, b) => rank(b) - rank(a) || b.openCount - a.openCount)
+    .slice(0, 5);
 }
 
 async function HomePageContent() {
@@ -252,7 +258,7 @@ async function HomePageContent() {
             <EmptyState title={h.noWorkers} description={h.noWorkersDesc} action={<ButtonLink href="/register" variant="outline">{h.offerServices}</ButtonLink>} />
           ) : (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {workers.map((w, i) => (
+              {[...workers].sort((a, b) => Number(isFeaturedWorker(b)) - Number(isFeaturedWorker(a))).map((w, i) => (
                 <Reveal key={w.id} delay={i * 70}>
                   <WorkerCard worker={w} />
                 </Reveal>

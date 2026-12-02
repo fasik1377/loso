@@ -6,7 +6,8 @@ import { getEmployerCompany } from "@/lib/services/jobs";
 import { deadlinePassed, employerCanSetJobStatus } from "@/lib/domain/application";
 import { formatDate } from "@/lib/format";
 import { Alert, ButtonLink, EmptyState, PageHeader, Table } from "@/components/ui/primitives";
-import { jobsVisible } from "@/lib/domain/job-plans";
+import { jobVisible, jobsVisible, vacancyLimit } from "@/lib/domain/job-plans";
+import { promotionLabel } from "@/lib/domain/pricing";
 import { StatusBadge } from "@/components/ui/status";
 import { JobStatusControls } from "./status-controls";
 
@@ -20,7 +21,10 @@ export default async function EmployerJobsPage() {
     : [];
 
   const visible = company ? jobsVisible(company) : false;
-  const planWaiting = company && !visible ? await db.jobPostingPlan.count({ where: { companyId: company.id, status: "UNDER_REVIEW" } }) : 0;
+  const planWaiting = company && !visible ? await db.paidService.count({ where: { companyId: company.id, kind: "JOB_PLAN", status: "UNDER_REVIEW" } }) : 0;
+  const now = new Date();
+  const openCount = jobs.filter((j) => j.status === "PUBLISHED" && !(j.paidUntil && j.paidUntil > now)).length;
+  const limit = company ? vacancyLimit(company.sizeBand) : 0;
 
   return (
     <div>
@@ -29,12 +33,12 @@ export default async function EmployerJobsPage() {
           <Alert tone="warning" title={planWaiting ? "Your payment is waiting for admin confirmation" : "Your jobs are hidden from workers"}>
             {planWaiting
               ? "As soon as a Looso admin approves your payment, your published jobs become visible."
-              : "Workers see your jobs only while you have a job posting plan: 200 birr per month or 1,000 birr per year. "}
-            {!planWaiting && <Link href="/employer/plan" className="font-semibold underline">Choose a plan</Link>}
+              : "Workers see your jobs while you have a job posting subscription, or for 30 days after paying for a single job post (100 ETB). "}
+            {!planWaiting && <Link href="/employer/plan" className="font-semibold underline">See plans & promotions</Link>}
           </Alert>
         </div>
       )}
-      <PageHeader title="Job posts" description="Create, publish, pause, close and renew your vacancies." actions={<ButtonLink href="/employer/jobs/new" variant="gold">Post a job</ButtonLink>} />
+      <PageHeader title="Job posts" description={company ? `Create, publish, pause, close and renew your vacancies. Active vacancies: ${openCount} of ${limit} allowed by your plan (single paid posts don't count).` : "Create, publish, pause, close and renew your vacancies."} actions={<ButtonLink href="/employer/jobs/new" variant="gold">Post a job</ButtonLink>} />
       {jobs.length === 0 ? (
         <EmptyState title="No jobs yet" description="Post your first vacancy to start receiving applications." action={<ButtonLink href="/employer/jobs/new">Post a job</ButtonLink>} />
       ) : (
@@ -61,7 +65,9 @@ export default async function EmployerJobsPage() {
                   <td>
                     <StatusBadge status={j.status} />
                     {expired && j.status === "PUBLISHED" && <p className="mt-1 text-xs text-muted">Deadline passed — hidden from search</p>}
-                    {!visible && j.status === "PUBLISHED" && <p className="mt-1 text-xs text-gold-600">Hidden until your plan is approved</p>}
+                    {company && !jobVisible(j, company) && j.status === "PUBLISHED" && <p className="mt-1 text-xs text-gold-600">Hidden: no subscription or paid post</p>}
+                    {j.paidUntil && j.paidUntil > now && <p className="mt-1 text-xs text-success">Single post paid until {formatDate(j.paidUntil)}</p>}
+                    {j.featuredUntil && j.featuredUntil > now && <p className="mt-1 text-xs text-gold-600">{promotionLabel(j.promotion)} until {formatDate(j.featuredUntil)}</p>}
                   </td>
                   <td><Link href={`/employer/applicants?job=${j.id}`} className="text-brand hover:underline">{j._count.applications}</Link></td>
                   <td>{j.viewCount}</td>

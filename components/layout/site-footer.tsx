@@ -22,6 +22,7 @@ async function FooterContent() {
         { href: "/services", label: f.findServices },
         { href: "/register", label: f.joinWorker },
         { href: "/register?type=employer", label: f.hireEmployer },
+        { href: "/pricing", label: t.nav.pricing },
       ],
     },
     {

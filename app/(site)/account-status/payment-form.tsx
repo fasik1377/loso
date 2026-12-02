@@ -15,7 +15,7 @@ export function PaymentForm() {
   return (
     <ActionForm action={submitPaymentAction} className="space-y-4 rounded-lg border border-line p-4">
       <div>
-        <p className="font-medium text-ink">I have paid the registration fee</p>
+        <p className="font-medium text-ink">I have paid</p>
         <p className="mt-1 text-sm text-muted">Choose how you paid and tap the button. An administrator will confirm your payment, and then you can continue to the next step.</p>
       </div>
       <Field label="Payment method" name="method" required>

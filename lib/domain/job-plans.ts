@@ -1,16 +1,24 @@
 /**
- * Paid job posting for companies: a company's jobs are shown to workers only while it has an
- * approved plan. Paid in cash or by transfer and confirmed by a Looso admin.
+ * Job posting for companies: a job is shown to workers while the company has an active
+ * subscription (monthly or yearly, priced by company size), or while that one job has a paid
+ * single post (100 ETB / 30 days). Prices and limits live in lib/domain/pricing.ts.
  */
+import { SUBSCRIPTION, SUBSCRIPTION_MONTHS, sizeOf } from "./pricing";
+
 export const JOB_PLAN_PERIODS = ["MONTHLY", "YEARLY"] as const;
 export type JobPlanPeriodKey = (typeof JOB_PLAN_PERIODS)[number];
-
-export const JOB_PLANS: Record<JobPlanPeriodKey, { label: string; amountMinor: number; months: number; blurb: string }> = {
-  MONTHLY: { label: "Monthly", amountMinor: 200_00, months: 1, blurb: "200 birr for 1 month" },
-  YEARLY: { label: "Yearly", amountMinor: 1_000_00, months: 12, blurb: "1,000 birr for 12 months (save 1,400 birr)" },
-};
-
 export const JOB_PLAN_CURRENCY = "ETB";
+export const PERIOD_LABEL: Record<JobPlanPeriodKey, string> = { MONTHLY: "Monthly", YEARLY: "Yearly" };
+
+/** Subscription price for a company of this size. */
+export function subscriptionPrice(size: string | null | undefined, period: JobPlanPeriodKey): number {
+  return SUBSCRIPTION[sizeOf(size)][period];
+}
+
+/** How many vacancies a company of this size may have published at once. */
+export function vacancyLimit(size: string | null | undefined): number {
+  return SUBSCRIPTION[sizeOf(size)].maxVacancies;
+}
 
 /** Adds whole months, clamping to the last day (31 Jan + 1 month = 28/29 Feb). */
 export function addMonths(from: Date, months: number): Date {
@@ -23,12 +31,18 @@ export function addMonths(from: Date, months: number): Date {
   return d;
 }
 
-/** A new plan starts now, or when the current one ends (so renewing early never loses days). */
+/** A new period starts now, or when the current one ends (so renewing early never loses days). */
 export function planWindow(period: JobPlanPeriodKey, currentUntil: Date | null | undefined, now: Date = new Date()) {
   const startsAt = currentUntil && currentUntil > now ? currentUntil : now;
-  return { startsAt, endsAt: addMonths(startsAt, JOB_PLANS[period].months) };
+  return { startsAt, endsAt: addMonths(startsAt, SUBSCRIPTION_MONTHS[period]) };
 }
 
+/** Company-wide: an active subscription (demo companies are always shown). */
 export function jobsVisible(company: { isDemo: boolean; jobsVisibleUntil: Date | null }, now: Date = new Date()) {
   return company.isDemo || (!!company.jobsVisibleUntil && company.jobsVisibleUntil > now);
+}
+
+/** One job: shown under the company's subscription, or on its own paid single post. */
+export function jobVisible(job: { paidUntil?: Date | null }, company: { isDemo: boolean; jobsVisibleUntil: Date | null }, now: Date = new Date()) {
+  return jobsVisible(company, now) || (!!job.paidUntil && job.paidUntil > now);
 }

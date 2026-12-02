@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { paymentMethodLabel } from "@/lib/domain/payment-methods";
 import { Megaphone, Pencil } from "lucide-react";
 import { requirePermissionPage } from "@/lib/auth/guards";
 import { db } from "@/lib/db";
@@ -114,6 +115,15 @@ export default async function AdminAdvertisementsPage({ searchParams }: PageProp
                   <td className="min-w-[14rem] max-w-sm">
                     <p className="font-medium text-ink">{ad.title}</p>
                     <p className="text-xs text-muted">{ad.businessName}</p>
+                    {ad.packageKey && (
+                      <p className="mt-1 text-xs text-ink">
+                        <span className="font-semibold">{ad.packageKey.charAt(0) + ad.packageKey.slice(1).toLowerCase()} package</span>
+                        {ad.chargeMinor ? ` · ${formatMoney(ad.chargeMinor, ad.currency)}` : ""}
+                        {ad.paymentMethod ? ` · says paid by ${paymentMethodLabel(ad.paymentMethod)}` : ""}
+                        {ad.payerReference ? ` · ref ${ad.payerReference}` : ""}
+                        {ad.status === "PENDING" && " · approving confirms the payment"}
+                      </p>
+                    )}
                     {ad.job && <p className="mt-1 text-xs">Sponsored job: <Link href={`/jobs/${ad.job.id}`} className="text-brand hover:underline">{ad.job.title}</Link></p>}
                     {ad.postedByStaff && <Badge tone="brand">Posted by admin</Badge>}
                     {ad.body && <p className="mt-1 text-xs text-ink">{ad.body}</p>}

@@ -4,7 +4,9 @@ import type { z } from "zod";
 import { db } from "@/lib/db";
 import { AppError, conflict, forbidden, notFound } from "@/lib/errors";
 import { audit } from "@/lib/audit";
-import { notify } from "@/lib/notifications";
+import { notify, notifyStaff } from "@/lib/notifications";
+import { AD_PACKAGES, addDays, birr } from "@/lib/domain/pricing";
+import { PAYMENT_METHOD_LABELS } from "@/lib/domain/payment-methods";
 import { sanitizeDestinationUrl } from "@/lib/domain/ads";
 import type { AdPlacementSlot } from "@/lib/generated/prisma";
 import type { SessionUser } from "@/lib/auth/session";
@@ -15,6 +17,7 @@ type StaffAdData = z.output<typeof staffAdvertisementSchema>;
 type StaffAdUpdate = z.output<typeof staffAdvertisementUpdateSchema>;
 
 export async function createAdvertisement(user: SessionUser, d: AdData, imageFileId: string | null) {
+  const pkg = AD_PACKAGES[d.packageKey];
   const destinationUrl = d.destinationUrl ? sanitizeDestinationUrl(d.destinationUrl) : null;
   if (d.destinationUrl && !destinationUrl) throw new AppError("The destination must be a valid http(s) link.");
   const ad = await db.advertisement.create({
@@ -28,11 +31,22 @@ export async function createAdvertisement(user: SessionUser, d: AdData, imageFil
       destinationUrl,
       imageFileId,
       startsAt: d.startsAt,
-      endsAt: d.endsAt,
-      placements: { create: d.slots.map((slot) => ({ slot })) },
+      endsAt: addDays(d.startsAt, pkg.days),
+      packageKey: d.packageKey,
+      chargeMinor: pkg.amount,
+      currency: "ETB",
+      paymentMethod: d.paymentMethod,
+      payerReference: d.payerReference ?? null,
+      placements: { create: pkg.slots.map((slot) => ({ slot })) },
     },
   });
-  await audit({ actorId: user.id, action: "ad.create", entityType: "Advertisement", entityId: ad.id });
+  await audit({ actorId: user.id, action: "ad.create", entityType: "Advertisement", entityId: ad.id, metadata: { packageKey: d.packageKey, chargeMinor: pkg.amount } });
+  await notifyStaff("ads.manage", {
+    type: "PAYMENT",
+    title: `New ${pkg.label} ad to review: ${d.title}`,
+    body: `${birr(pkg.amount)} by ${PAYMENT_METHOD_LABELS[d.paymentMethod]}. Approving it confirms the payment.`,
+    link: "/admin/advertisements",
+  });
   return ad;
 }
 

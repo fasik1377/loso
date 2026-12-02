@@ -70,7 +70,7 @@ export async function registerUser(data: RegisterData): Promise<{ userId: string
 
     // Workers and companies/employers pay a one-time registration fee (each with its own amount).
     if (data.accountType === "WORKER" || data.accountType === "EMPLOYER") {
-      const fee = registrationFeeFor(roles, settings);
+      const fee = registrationFeeFor(roles, settings, data.companySize);
       await tx.registrationPayment.create({
         data: {
           userId: u.id,
@@ -89,6 +89,7 @@ export async function registerUser(data: RegisterData): Promise<{ userId: string
         data: {
           ownerId: u.id,
           name: data.companyName!,
+          sizeBand: data.companySize ?? "SMALL",
           slug: `${base}-${u.id.slice(-6)}`,
           status: "PENDING_REVIEW",
         },

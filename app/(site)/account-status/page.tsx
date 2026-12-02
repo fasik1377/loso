@@ -84,7 +84,7 @@ async function AccountStatusPageContent() {
           {needsFee && (
             <Step
               n={2}
-              title="Pay the registration fee"
+              title={isEmployer ? "Pay the company verification fee (one time)" : "Pay your lifetime membership (one time)"}
               state={paymentDone ? "done" : payment?.status === "UNDER_REVIEW" ? "waiting" : payment?.status === "REJECTED" ? "failed" : "current"}
             >
               {payment && (
@@ -95,7 +95,8 @@ async function AccountStatusPageContent() {
                   {payment.status === "VERIFIED" && payment.receiptNumber && (
                     <p className="text-muted">Receipt no. <span className="font-mono">{payment.receiptNumber}</span> · confirmed {formatDateTime(payment.reviewedAt)}</p>
                   )}
-                  {payment.status === "WAIVED" && <p className="text-muted">The registration fee is currently waived by Looso.</p>}
+                  {payment.status === "WAIVED" && <p className="text-muted">{isEmployer ? "Your verification fee is waived by Looso." : "Your lifetime membership is sponsored by Looso: no payment is needed."}</p>}
+                  {!isEmployer && payment.status !== "WAIVED" && <p className="text-muted">Pay once, for life: no renewals, and applying for jobs is always free.</p>}
                   {payment.status === "REJECTED" && payment.reviewNote && <Alert tone="danger" title="Why the payment was not confirmed">{payment.reviewNote}</Alert>}
                   {latestTxn && (
                     <p className="text-muted">
@@ -214,7 +215,7 @@ async function AccountStatusPageContent() {
             <p className="text-sm text-muted">{needsFee || needsDocs ? "After the checks above pass, an" : "An"} administrator reviews and approves your account. You&apos;ll get a notification as soon as it is active.</p>
             {isEmployer && (
               <p className="mt-2 text-sm text-muted">
-                Then, to show your jobs to workers, choose a <strong className="text-ink">job posting plan</strong>: 200 birr per month or 1,000 birr per year (under “Job posting plan” in your employer menu).
+                Then, to show your jobs to workers, choose a <strong className="text-ink">job posting subscription</strong> (from 200 ETB per month) or pay for a single job post (100 ETB / 30 days) under “Plans & promotions” in your employer menu. <Link href="/pricing" className="underline">See all prices</Link>.
               </p>
             )}
           </Step>

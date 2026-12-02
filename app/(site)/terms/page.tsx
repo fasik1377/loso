@@ -9,7 +9,7 @@ export default function TermsPage() {
       <h2>Accounts</h2>
       <ul>
         <li>You must provide accurate information and keep your password confidential.</li>
-        <li>Worker accounts require a registration fee and identity verification before activation. The registration fee covers verification and is not a guarantee of work.</li>
+        <li>Worker accounts require a one-time lifetime membership fee and identity verification before activation. The fee is not a guarantee of work and is never renewed. Prices are listed on the Pricing page and may be revised; changes never affect a membership already paid.</li>
         <li>Looso may suspend accounts that break these terms, with the reason recorded.</li>
       </ul>
       <h2>Services and jobs</h2>

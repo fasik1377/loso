@@ -8,6 +8,16 @@ import { Rating, VerifiedBadge } from "@/components/ui/status";
 import { formatRange } from "@/lib/money";
 import { formatDate, humanize, timeAgo } from "@/lib/format";
 import { fileUrl } from "@/lib/services/files";
+import { promotionLabel } from "@/lib/domain/pricing";
+
+/** A paid promotion that is still running (or a job an admin featured with no end date). */
+export function isPromoted(job: { isFeatured: boolean; featuredUntil?: Date | string | null }): boolean {
+  if (!job.isFeatured) return false;
+  return !job.featuredUntil || new Date(job.featuredUntil).getTime() > Date.now();
+}
+export function isFeaturedWorker(w: { featuredUntil?: Date | string | null }): boolean {
+  return !!w.featuredUntil && new Date(w.featuredUntil).getTime() > Date.now();
+}
 import { workerTitle } from "@/lib/domain/worker-title";
 
 export interface JobCardData {
@@ -21,6 +31,9 @@ export interface JobCardData {
   deadline: Date | null;
   publishedAt: Date | null;
   isFeatured: boolean;
+  /** FEATURED / PREMIUM / URGENT while a paid promotion runs (until featuredUntil). */
+  promotion?: string | null;
+  featuredUntil?: Date | string | null;
   company: { id: string; name: string; status: string; logoFileId: string | null; isDemo: boolean };
   location: { name: string } | null;
 }
@@ -41,7 +54,7 @@ export function JobCard({ job }: { job: JobCardData }) {
             <Building2 className="h-3.5 w-3.5" aria-hidden="true" /> {job.company.name}
           </p>
         </div>
-        {job.isFeatured && <Badge tone="gold">Featured</Badge>}
+        {isPromoted(job) && <Badge tone="gold">{promotionLabel(job.promotion)}</Badge>}
       </div>
       <div className="mt-4 flex flex-wrap gap-2 text-xs">
         <Badge tone="brand">
@@ -80,6 +93,8 @@ export interface WorkerCardData {
   user: { id: string; fullName: string; isDemo: boolean; createdAt: Date; profile: { avatarFileId: string | null; bio?: string | null } | null; verifications: { id: string }[] };
   /** Work-photo captions, used for the title when there is no headline or service. */
   portfolio?: { title: string }[];
+  /** Featured service provider (paid) until this date. */
+  featuredUntil?: Date | string | null;
   services: { id: string; title: string; category: { name: string } }[];
   areas: { location: { name: string } }[];
 }
@@ -94,6 +109,11 @@ export function WorkerCard({ worker, pick, distanceKm }: { worker: WorkerCardDat
   const badges = workerBadges({ ratingAverage: worker.ratingAverage, ratingCount: worker.ratingCount, completedCount: worker.completedCount, recommendCount: worker.recommendCount ?? 0, joinedAt: worker.user.createdAt });
   return (
     <Card className={cx("relative flex flex-col p-5 transition-all hover:-translate-y-0.5 hover:shadow-lg", pick ? "animate-pop-in border-gold/70 shadow-md shadow-gold/10 ring-1 ring-gold/30" : "hover:border-brand/30")}>
+      {!pick && isFeaturedWorker(worker) && (
+        <span className="absolute -top-2.5 left-4 inline-flex items-center gap-1 rounded-full bg-brand px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-on-brand shadow-sm">
+          <Sparkles className="h-3 w-3" aria-hidden="true" /> Featured
+        </span>
+      )}
       {pick && (
         <span className="absolute -top-2.5 left-4 inline-flex items-center gap-1 rounded-full bg-gold px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-on-gold shadow-sm">
           <Sparkles className="h-3 w-3" aria-hidden="true" /> {pick === 1 ? "Best match" : `Top pick #${pick}`}

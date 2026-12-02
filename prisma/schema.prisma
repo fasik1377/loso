@@ -404,6 +404,8 @@ model WorkerProfile {
   locationAccuracyM Float?
   locationUpdatedAt DateTime?
   recommendCount    Int?          @default(0)
+  /// Featured service provider (paid): shown first until this date.
+  featuredUntil     DateTime?
   createdAt         DateTime      @default(now())
   updatedAt         DateTime      @updatedAt
 
@@ -522,11 +524,15 @@ model Company {
   /// Paid job-posting plan: the company's jobs are shown to workers only until this date
   /// (set when an admin approves a JobPostingPlan payment). Demo companies are exempt.
   jobsVisibleUntil DateTime?
+  sizeBand         CompanySize?
+  /// Premium business profile (paid) and featured business listing (paid) run until these dates.
+  premiumUntil     DateTime?
+  featuredUntil    DateTime?
   createdAt        DateTime      @default(now())
   updatedAt        DateTime      @updatedAt
 
   owner          User                     @relation("CompanyOwner", fields: [ownerId], references: [id], onDelete: Cascade)
-  postingPlans   JobPostingPlan[]
+  postingPlans   PaidService[]
   reviews        CompanyReview[]
   advertisements Advertisement[]
   logo           StoredFile?              @relation(fields: [logoFileId], references: [id], onDelete: SetNull)
@@ -552,30 +558,59 @@ enum JobPlanStatus {
 
 /// A company paying to have its job posts shown (200 birr / month or 1,000 birr / year),
 /// paid in cash or by transfer and confirmed by a Looso admin.
-model JobPostingPlan {
-  id             String        @id @default(cuid()) @map("_id")
-  companyId      String
+/// One paid service, paid in cash or by transfer and confirmed by an admin: a company job posting
+/// subscription, a single job post, a featured-job promotion, a premium business profile, a
+/// featured business listing or a featured service provider. (Stored in the former JobPostingPlan collection.)
+model PaidService {
+  id             String          @id @default(cuid()) @map("_id")
+  kind           PaidServiceKind @default(JOB_PLAN)
+  /// Which option was bought, e.g. "FEATURED" / "URGENT" for a job promotion.
+  packageKey     String?
+  companyId      String?
+  /// Single job posts and job promotions.
+  jobId          String?
+  /// Featured service provider (the worker).
+  userId         String?
   requestedById  String?
-  period         JobPlanPeriod
+  /// Subscriptions and premium profiles: monthly or yearly.
+  period         JobPlanPeriod?
   amountMinor    Int
-  currency       String        @default("ETB")
+  currency       String          @default("ETB")
   method         String?
   payerReference String?
   note           String?
-  status         JobPlanStatus @default(UNDER_REVIEW)
+  status         JobPlanStatus   @default(UNDER_REVIEW)
   startsAt       DateTime?
   endsAt         DateTime?
   receiptNumber  String?
   reviewedById   String?
   reviewedAt     DateTime?
   reviewNote     String?
-  createdAt      DateTime      @default(now())
-  updatedAt      DateTime      @updatedAt
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
 
-  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  company Company? @relation(fields: [companyId], references: [id], onDelete: Cascade)
 
   @@index([companyId, createdAt])
   @@index([status, createdAt])
+  @@index([userId])
+  @@index([jobId])
+  @@map("JobPostingPlan")
+}
+
+enum PaidServiceKind {
+  JOB_PLAN
+  SINGLE_JOB_POST
+  JOB_PROMOTION
+  PREMIUM_PROFILE
+  FEATURED_LISTING
+  FEATURED_PROVIDER
+}
+
+/// Company size sets the verification fee, the subscription price and the active-vacancy limit.
+enum CompanySize {
+  SMALL // 1–99 employees
+  LARGE // 100+ employees
 }
 
 enum CompanyMemberRole {
@@ -664,6 +699,10 @@ model Job {
   moderationNote    String?
   isFeatured        Boolean           @default(false)
   featuredUntil     DateTime?
+  /// FEATURED / PREMIUM / URGENT while a paid promotion runs (until featuredUntil).
+  promotion         String?
+  /// Paid single job post (no subscription): shown to workers until this date.
+  paidUntil         DateTime?
   publishedAt       DateTime?
   closedAt          DateTime?
   viewCount         Int               @default(0)
@@ -1185,6 +1224,11 @@ model Advertisement {
   /// Fee charged for the placement (minor units). Recorded by staff; payment kept in PaymentTransaction.
   chargeMinor    Int?
   currency       String    @default("ETB")
+  /// BRONZE / SILVER / GOLD / PLATINUM / DIAMOND when bought as a package.
+  packageKey     String?
+  /// How the advertiser says they paid (cash or transfer) and their reference; confirmed when an admin approves.
+  paymentMethod  String?
+  payerReference String?
   postedByStaff  Boolean   @default(false)
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt

@@ -66,7 +66,12 @@ export async function recordPaymentReceived(
     if (!requiresRegistrationFee(roles)) throw notFound("No registration fee applies to this account.");
     const settings = await getSettings();
     payment = await db.registrationPayment.create({
-      data: { userId, amountMinor: registrationFeeFor(roles, settings), currency: settings.registrationFeeCurrency, status: "AWAITING_PAYMENT" },
+      data: {
+        userId,
+        amountMinor: registrationFeeFor(roles, settings, (await db.company.findFirst({ where: { ownerId: userId }, select: { sizeBand: true } }))?.sizeBand),
+        currency: settings.registrationFeeCurrency,
+        status: "AWAITING_PAYMENT",
+      },
       include: { transactions: { where: { status: "SUBMITTED" }, orderBy: { createdAt: "desc" } } },
     });
   }
@@ -337,5 +342,22 @@ export async function adminSetOffersServices(actor: SessionUser, userId: string,
       body: on ? "A Looso admin listed your profile so customers can find and contact you. Add your services, price and areas in your profile." : "A Looso admin removed your profile from the customer listings. Contact support if this is a mistake.",
       link: "/dashboard/profile",
     }),
+  ]);
+}
+
+/** Admin: grant a worker a sponsored lifetime membership (the 200 ETB fee is waived for good). */
+export async function grantSponsoredMembership(actor: SessionUser, userId: string, note?: string) {
+  if (!userCan(actor, "payments.review")) throw forbidden("You don't have the privilege to waive fees.");
+  const { roles } = await loadTarget(actor, userId);
+  if (!roles.includes("WORKER")) throw new AppError("Sponsored memberships are for job seekers and workers.");
+  const payment = await db.registrationPayment.findUnique({ where: { userId } });
+  if (payment && (payment.status === "VERIFIED" || payment.status === "WAIVED")) throw conflict("This membership is already paid or sponsored.");
+  const settings = await getSettings();
+  const data = { status: "WAIVED" as const, reviewedById: actor.id, reviewedAt: new Date(), reviewNote: `Sponsored lifetime membership${note ? `: ${note}` : ""}` };
+  if (payment) await db.registrationPayment.update({ where: { userId }, data });
+  else await db.registrationPayment.create({ data: { userId, amountMinor: settings.registrationFeeMinor, currency: settings.registrationFeeCurrency, ...data } });
+  await Promise.all([
+    audit({ actorId: actor.id, action: "payment.sponsor", entityType: "User", entityId: userId, metadata: { note: note ?? null } }),
+    notify({ userId, type: "PAYMENT", title: "Your Looso membership is sponsored", body: "Your lifetime membership is free: no payment is needed. Continue with your account steps.", link: "/account-status" }),
   ]);
 }

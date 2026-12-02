@@ -24,7 +24,7 @@ const Label = ({ children, required }: { children: ReactNode; required?: boolean
 );
 
 /** Super admin: add a worker, company or customer on their behalf (e.g. someone who came to the office). */
-export function AddMemberForm({ feeText, employerFeeText }: { feeText: string; employerFeeText: string }) {
+export function AddMemberForm({ feeText }: { feeText: string }) {
   const [type, setType] = useState<MemberType>("WORKER");
   return (
     <StaffActionForm action={createMemberAction} submitLabel="Add member" variant="gold">
@@ -73,6 +73,13 @@ export function AddMemberForm({ feeText, employerFeeText }: { feeText: string; e
               <input name="companyName" maxLength={120} className={inputClass} />
             </label>
             <label className="block">
+              <Label>Company size</Label>
+              <select name="companySize" defaultValue="SMALL" className={inputClass}>
+                <option value="SMALL">1–99 employees</option>
+                <option value="LARGE">100+ employees</option>
+              </select>
+            </label>
+            <label className="block">
               <Label>Type</Label>
               <select name="employerType" defaultValue="COMPANY" className={inputClass}>
                 <option value="COMPANY">Company / organisation</option>
@@ -108,7 +115,7 @@ export function AddMemberForm({ feeText, employerFeeText }: { feeText: string; e
       {type === "EMPLOYER" && (
         <div className="space-y-3 rounded-2xl border border-line bg-canvas/60 p-4">
           <label className="block max-w-sm">
-            <Label>Company registration fee ({employerFeeText})</Label>
+            <Label>Company verification fee (300 ETB for 1–99 employees, 500 ETB for 100+)</Label>
             <select name="fee" defaultValue="cash_office" className={inputClass}>
               {PAYMENT_METHODS.map((m) => <option key={m} value={m}>Paid: {PAYMENT_METHOD_LABELS[m]}</option>)}
               <option value="waived">Waive the fee</option>

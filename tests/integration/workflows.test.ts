@@ -565,7 +565,7 @@ describe.skipIf(!enabled)("workflows (database)", async () => {
     const co = await add({ type: "EMPLOYER", fullName: `Test Added Employer ${run}`, phone: phone(), companyName: `Test Added Co ${run}`, fee: "cash_office", licenceChecked: true });
     expect(co.active).toBe(true);
     expect((await db.company.findFirstOrThrow({ where: { ownerId: co.userId } })).status).toBe("APPROVED");
-    expect(await db.registrationPayment.findUniqueOrThrow({ where: { userId: co.userId } })).toMatchObject({ status: "VERIFIED", amountMinor: settings.employerRegistrationFeeMinor });
+    expect(await db.registrationPayment.findUniqueOrThrow({ where: { userId: co.userId } })).toMatchObject({ status: "VERIFIED", amountMinor: 300_00 }) // company verification, 1–99 employees;
     // Company that will pay later: waits for its fee even with the licence checked.
     const coLater = await add({ type: "EMPLOYER", fullName: `Test Later Employer ${run}`, phone: phone(), companyName: `Test Later Co ${run}`, fee: "later", licenceChecked: true });
     expect(coLater.active).toBe(false);
@@ -582,6 +582,61 @@ describe.skipIf(!enabled)("workflows (database)", async () => {
     await db.user.updateMany({ where: { activatedById: sup.id }, data: { activatedById: null } });
   });
 
+  it("pricing: single job post, job promotion, vacancy limit, featured provider and sponsored membership", async () => {
+    const ps = await import("@/lib/services/job-plans");
+    const ua = await import("@/lib/services/user-admin");
+    const admin = await staff("ADMIN");
+    const employer = await sessionUser(await register("EMPLOYER"));
+    const company = await db.company.findFirstOrThrow({ where: { ownerId: employer.id } });
+    expect(company.sizeBand).toBe("SMALL");
+    await db.company.update({ where: { id: company.id }, data: { status: "APPROVED" } });
+    await db.user.update({ where: { id: employer.id }, data: { status: "ACTIVE" } });
+    const emp = await sessionUser(employer.id);
+    const input = jobSchema.parse({ title: "Test pricing job", description: "A job to test paid single posts and promotions.", employmentType: "FULL_TIME", experienceLevel: "ENTRY", workplaceType: "ON_SITE", salaryVisible: true, vacancies: 1, applicationMethod: "IN_APP", questions: [] });
+    const job = await jobs.createJob(emp, input, true);
+    const isPublic = async () => (await db.job.count({ where: { ...jobs.publicJobWhere(), id: job.id } })) === 1;
+    expect(await isPublic()).toBe(false); // no subscription yet
+
+    // Single job post: 100 ETB / 30 days, without a subscription.
+    const single = await ps.requestPaidService(emp, { kind: "SINGLE_JOB_POST", jobId: job.id, method: "cash_office" });
+    expect(single.amountMinor).toBe(100_00);
+    await ps.approveJobPlan(admin, single.id);
+    expect(await isPublic()).toBe(true);
+    const paid = await db.job.findUniqueOrThrow({ where: { id: job.id } });
+    expect(paid.paidUntil!.getTime()).toBeGreaterThan(Date.now() + 29 * 86_400_000);
+
+    // Promotion: Urgent Hiring, 300 ETB / 30 days.
+    const promo = await ps.requestPaidService(emp, { kind: "JOB_PROMOTION", jobId: job.id, packageKey: "URGENT", method: "telebirr_transfer" });
+    expect(promo.amountMinor).toBe(300_00);
+    await ps.approveJobPlan(admin, promo.id);
+    expect(await db.job.findUniqueOrThrow({ where: { id: job.id } })).toMatchObject({ isFeatured: true, promotion: "URGENT" });
+
+    // Vacancy limit: 5 active vacancies for 1–99 employees (single paid posts don't count).
+    for (let i = 0; i < 5; i++) {
+      await db.job.create({ data: { companyId: company.id, postedById: employer.id, title: `Test vacancy ${i}`, description: "x", employmentType: "FULL_TIME", status: "PUBLISHED", publishedAt: new Date() } });
+    }
+    await expect(jobs.createJob(emp, input, true)).rejects.toThrow(/up to 5 active vacancies/);
+    await jobs.createJob(emp, input, false); // a draft is always allowed
+
+    // Premium profile priced from the list; subscription priced by size.
+    expect((await ps.requestPaidService(emp, { kind: "PREMIUM_PROFILE", period: "YEARLY", method: "bank_transfer" })).amountMinor).toBe(1_500_00);
+    expect((await ps.requestPaidService(emp, { kind: "JOB_PLAN", period: "MONTHLY", method: "bank_transfer" })).amountMinor).toBe(200_00);
+
+    // Featured service provider: 100 ETB / 7 days.
+    const { user: worker } = await activeWorker();
+    const feat = await ps.requestPaidService(worker, { kind: "FEATURED_PROVIDER", method: "cash_office" });
+    expect(feat.amountMinor).toBe(100_00);
+    await ps.approveJobPlan(admin, feat.id);
+    const wp = await db.workerProfile.findUniqueOrThrow({ where: { userId: worker.id } });
+    expect(wp.featuredUntil!.getTime()).toBeGreaterThan(Date.now() + 6 * 86_400_000);
+
+    // Sponsored lifetime membership for a selected job seeker: no payment needed.
+    const seeker = await register("WORKER");
+    await ua.grantSponsoredMembership(admin, seeker, "Community programme");
+    expect((await db.registrationPayment.findUniqueOrThrow({ where: { userId: seeker } })).status).toBe("WAIVED");
+    await expect(ua.grantSponsoredMembership(admin, seeker)).rejects.toThrow(/already paid or sponsored/);
+  });
+
   it("employer must be verified to publish; applications are unique", async () => {
     const employer = await sessionUser(await register("EMPLOYER"));
     // Employers start pending: an administrator must verify them before they can use Looso.
@@ -590,7 +645,8 @@ describe.skipIf(!enabled)("workflows (database)", async () => {
     const empSnap = await accounts.getAccountSnapshot(employer.id);
     expect(empSnap.stage).toBe("PENDING_PAYMENT");
     const { getSettings: settingsNow } = await import("@/lib/settings");
-    expect(empSnap.payment?.amountMinor).toBe((await settingsNow()).employerRegistrationFeeMinor);
+    expect(empSnap.payment?.amountMinor).toBe(300_00); // free registration; company verification 300 ETB for 1–99 employees
+    void settingsNow;
     const ua = await import("@/lib/services/user-admin");
     await expect(ua.approveMember(await staff("ADMIN"), employer.id, { idCheckedInPerson: true })).rejects.toThrow(/how the registration fee was paid/);
     const { user: worker } = await activeWorker();
@@ -623,14 +679,14 @@ describe.skipIf(!enabled)("workflows (database)", async () => {
     await expect(jobs.applyToJob(worker, { jobId: draft.id, resumeId: undefined, coverLetter: undefined, answers: { [q.id]: "3" } })).rejects.toThrow(/not open/);
     const first = await plans.requestJobPlan(employer, { period: "MONTHLY", method: "bank_transfer", payerReference: "FT123" });
     expect(first).toMatchObject({ status: "UNDER_REVIEW", amountMinor: 200_00 });
-    await expect(plans.requestJobPlan(employer, { period: "YEARLY", method: "cash_office" })).rejects.toThrow(/already have a payment waiting/);
+    await expect(plans.requestJobPlan(employer, { period: "YEARLY", method: "cash_office" })).rejects.toThrow(/already have a payment/);
     await expect(plans.approveJobPlan(worker, first.id)).rejects.toThrow(/privilege/);
     await plans.rejectJobPlan(admin, first.id, "Transfer not found on the statement");
     expect(await isPublic()).toBe(false);
     const yearly = await plans.requestJobPlan(employer, { period: "YEARLY", method: "cash_office" });
-    expect(yearly.amountMinor).toBe(1_000_00);
+    expect(yearly.amountMinor).toBe(2_000_00); // 1–99 employees: 2,000 ETB per year
     const ok = await plans.approveJobPlan(admin, yearly.id);
-    expect(ok.receiptNumber).toMatch(/^LOOSO-J-/);
+    expect(ok.receiptNumber).toMatch(/^LOOSO-P-/);
     await expect(plans.approveJobPlan(admin, yearly.id)).rejects.toThrow(/already been handled/);
     expect(await isPublic()).toBe(true);
     // Renewing early adds the new month after the current end date.

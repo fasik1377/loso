@@ -305,7 +305,6 @@ export async function saveSettingsAction(_: ActionResult | null, form: FormData)
     const candidate = {
       registrationFeeMinor: Number.isFinite(feeMajor) ? Math.round(feeMajor * 100) : NaN,
       registrationFeeCurrency: String(form.get("registrationFeeCurrency") ?? current.registrationFeeCurrency).toUpperCase(),
-      employerRegistrationFeeMinor: Number.isFinite(Number(form.get("employerRegistrationFee"))) && form.get("employerRegistrationFee") !== null ? Math.round(Number(form.get("employerRegistrationFee")) * 100) : current.employerRegistrationFeeMinor,
       manualPaymentInstructions: String(form.get("manualPaymentInstructions") ?? ""),
       requireCompanyApprovalToPublish: form.get("requireCompanyApprovalToPublish") === "on",
       requireJobReview: form.get("requireJobReview") === "on",

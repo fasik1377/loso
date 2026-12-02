@@ -119,7 +119,14 @@ export async function searchWorkers(s: WorkerSearch, pageSize = 12) {
     db.workerProfile.count({ where }),
     db.workerProfile.findMany({ where, include, orderBy: ORDER[s.sort ?? "best"], skip: (page - 1) * pageSize, take: pageSize }),
   ]);
-  const workers = found.map((w) => ({ ...w, distanceKm: distanceTo(w) }));
+  // Featured service providers (paid, 100 ETB / 7 days) lead the first page of the default order.
+  let list = found;
+  if (page === 1 && (s.sort ?? "best") === "best") {
+    const featured = await db.workerProfile.findMany({ where: { AND: [...and, { featuredUntil: { gt: new Date() } }] }, include, orderBy: { featuredUntil: "desc" }, take: 3 });
+    const ids = new Set(featured.map((f) => f.id));
+    list = [...featured, ...found.filter((w) => !ids.has(w.id))].slice(0, Math.max(pageSize, featured.length));
+  }
+  const workers = list.map((w) => ({ ...w, distanceKm: distanceTo(w) }));
   return { total, workers, page, pages: Math.max(1, Math.ceil(total / pageSize)) };
 }
 
