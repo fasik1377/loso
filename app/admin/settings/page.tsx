@@ -8,19 +8,49 @@ import { announcementAction, saveSettingsAction, toggleAnnouncementAction } from
 import { Alert, Badge, Card, CardBody, PageHeader } from "@/components/ui/primitives";
 import { ActionForm, Checkbox, Field, Input, SubmitButton, Textarea } from "@/components/ui/form";
 import { ActionButton, SectionTitle } from "@/components/admin/action-forms";
+import { connection } from "next/server";
+import { CheckCircle2, AlertTriangle, XCircle } from "lucide-react";
+import { systemStatus } from "@/lib/services/system-status";
 
 export const metadata: Metadata = { title: "Platform settings" };
 
 export default async function AdminSettingsPage() {
   await requirePermissionPage("settings.manage");
+  await connection(); // live checks of this server
   const [settings, announcements] = await Promise.all([
     getSettings(),
     db.announcement.findMany({ orderBy: { createdAt: "desc" }, take: 30 }),
   ]);
+  const checks = await systemStatus(settings);
 
   return (
     <div>
       <PageHeader title="Platform settings" description="Every change is recorded in the audit log." />
+
+      <Card className="mb-6">
+        <CardBody>
+          <h2 className="font-semibold text-ink">System status (this server)</h2>
+          <p className="mb-3 text-sm text-muted">Checked live on the server you are using now. The live website (Vercel) has its own settings, separate from the .env file on a computer.</p>
+          <ul className="divide-y divide-line">
+            {checks.map((c) => (
+              <li key={c.name} className="flex gap-3 py-3">
+                {c.state === "ok" ? (
+                  <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-success" aria-label="OK" />
+                ) : c.state === "warn" ? (
+                  <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-gold-600" aria-label="Needs attention" />
+                ) : (
+                  <XCircle className="mt-0.5 h-5 w-5 shrink-0 text-danger" aria-label="Not working" />
+                )}
+                <div className="min-w-0 text-sm">
+                  <p className="font-medium text-ink">{c.name}</p>
+                  <p className="text-muted">{c.detail}</p>
+                  {c.fix && <p className="mt-1 text-ink"><strong>How to fix:</strong> {c.fix}</p>}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </CardBody>
+      </Card>
 
       <Card>
         <CardBody>

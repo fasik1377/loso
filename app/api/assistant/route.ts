@@ -4,6 +4,7 @@ import { AppError } from "@/lib/errors";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { getSettings } from "@/lib/settings";
 import { ASSISTANT_GUIDE, assistantCurrentValues } from "@/lib/assistant/knowledge";
+import { faqAnswer } from "@/lib/assistant/faq";
 
 /**
  * Website assistant: visitors ask questions about Looso and get a streamed plain-text answer.
@@ -26,9 +27,6 @@ const anthropic = () => (client ??= new Anthropic());
 const text = (body: string, status: number) => new Response(body, { status, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
 
 export async function POST(req: Request) {
-  if (!process.env.ANTHROPIC_API_KEY) {
-    return text("The assistant is not switched on yet. Please use the Help center or contact Looso Support.", 503);
-  }
   try {
     await rateLimit(`assistant:${await clientIp()}`, 30, 10 * 60); // 30 questions per 10 minutes per visitor
   } catch (e) {
@@ -42,6 +40,9 @@ export async function POST(req: Request) {
   if (messages[0]?.role !== "user") messages = messages.slice(1);
 
   const settings = await getSettings();
+  const question = parsed.data.messages[parsed.data.messages.length - 1]!.content;
+  // No Claude API key configured: answer from the built-in Looso questions and answers.
+  if (!process.env.ANTHROPIC_API_KEY) return text(faqAnswer(question, settings), 200);
   const stream = anthropic().beta.messages.stream(
     {
       model: MODEL,
@@ -76,12 +77,12 @@ export async function POST(req: Request) {
         }
       } catch (e) {
         if (!req.signal.aborted) {
-          const msg =
-            e instanceof Anthropic.RateLimitError
+          // If the AI service fails before answering, fall back to the built-in answers.
+          const msg = wrote
+            ? e instanceof Anthropic.RateLimitError
               ? "The assistant is busy right now. Please try again in a minute."
-              : e instanceof Anthropic.AuthenticationError
-                ? "The assistant is not set up correctly. Please contact Looso Support."
-                : "Sorry, something went wrong. Please try again, or use the Help center.";
+              : "Sorry, something went wrong. Please try again, or use the Help center."
+            : faqAnswer(question, settings);
           // Status only: never log what the visitor wrote.
           console.error("[assistant] request failed:", e instanceof Anthropic.APIError ? `${e.status} ${e.name}` : e instanceof Error ? e.name : "unknown");
           controller.enqueue(encoder.encode((wrote ? "\n\n" : "") + msg));

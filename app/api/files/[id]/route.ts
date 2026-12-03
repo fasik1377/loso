@@ -13,7 +13,14 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/files/[id]">) {
   const file = await canReadFile(user, id);
   // 404 (not 403) so the existence of private files is not revealed.
   if (!file) return new NextResponse("Not found", { status: 404 });
-  const body = await storage().get(file.storageKey);
+  let body: Buffer;
+  try {
+    body = await storage().get(file.storageKey);
+  } catch (e) {
+    // Usually missing storage settings on this server (see Admin → Platform settings → System status).
+    console.error("[files] could not read from storage:", e instanceof Error ? e.message.slice(0, 160) : "unknown error");
+    return new NextResponse("This file is temporarily unavailable.", { status: 503, headers: { "Cache-Control": "no-store" } });
+  }
   const isPublic = file.visibility === "PUBLIC";
   return new NextResponse(new Uint8Array(body), {
     headers: {
@@ -22,7 +29,8 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/files/[id]">) {
       "Content-Disposition": `inline; filename="${file.originalName.replace(/"/g, "")}"`,
       "X-Content-Type-Options": "nosniff",
       "Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox",
-      "Cache-Control": isPublic ? "public, max-age=3600" : "private, no-store",
+      // A stored file never changes (new uploads get new ids), so public pictures can be cached for a day.
+      "Cache-Control": isPublic ? "public, max-age=86400, immutable" : "private, no-store",
     },
   });
 }
