@@ -28,7 +28,7 @@ export function PaidServiceForm({
   jobs,
   defaultOption,
 }: {
-  kind: "JOB_PLAN" | "SINGLE_JOB_POST" | "JOB_PROMOTION" | "PREMIUM_PROFILE" | "FEATURED_LISTING" | "FEATURED_PROVIDER";
+  kind: "JOB_PLAN" | "SINGLE_JOB_POST" | "JOB_PROMOTION";
   /** Form field for the chosen option ("period" or "packageKey"); omit when there is one fixed price. */
   optionName?: "period" | "packageKey";
   options: PaidOption[];

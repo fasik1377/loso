@@ -1,7 +1,7 @@
 import "server-only";
 import { formatMoney } from "@/lib/money";
 import type { PlatformSettings } from "@/lib/settings";
-import { AD_PACKAGES, AD_PACKAGE_KEYS, COMPANY_VERIFICATION, FEATURED_LISTING, FEATURED_PROVIDER, JOB_PROMOTIONS, JOB_PROMOTION_KEYS, PREMIUM_PROFILE, SINGLE_JOB_POST, SUBSCRIPTION, birr } from "@/lib/domain/pricing";
+import { AD_PACKAGES, AD_PACKAGE_KEYS, COMPANY_VERIFICATION, JOB_PROMOTIONS, JOB_PROMOTION_KEYS, SINGLE_JOB_POST, SUBSCRIPTION, birr } from "@/lib/domain/pricing";
 
 /**
  * What the website assistant knows about Looso. Kept as one stable text so the API can cache it;
@@ -55,8 +55,8 @@ export function assistantCurrentValues(settings: PlatformSettings): string {
     `- Job posting subscription, 100+ employees: ${birr(SUBSCRIPTION.LARGE.MONTHLY)} per month or ${birr(SUBSCRIPTION.LARGE.YEARLY)} per year, up to ${SUBSCRIPTION.LARGE.maxVacancies} active vacancies.`,
     `- Single job post without a subscription: ${birr(SINGLE_JOB_POST.amount)} for ${SINGLE_JOB_POST.days} days.`,
     `- Ad packages: ${AD_PACKAGE_KEYS.map((k) => `${AD_PACKAGES[k].label} ${AD_PACKAGES[k].days} days ${birr(AD_PACKAGES[k].amount)} (${AD_PACKAGES[k].benefit})`).join("; ")}.`,
-    `- Featured job promotion: ${JOB_PROMOTION_KEYS.map((k) => `${JOB_PROMOTIONS[k].label} ${JOB_PROMOTIONS[k].days} days ${birr(JOB_PROMOTIONS[k].amount)}`).join("; ")}.`,
-    `- Premium business profile: ${birr(PREMIUM_PROFILE.MONTHLY)} per month or ${birr(PREMIUM_PROFILE.YEARLY)} per year. Featured service provider: ${birr(FEATURED_PROVIDER.amount)} for ${FEATURED_PROVIDER.days} days. Featured business listing: ${birr(FEATURED_LISTING.amount)} for ${FEATURED_LISTING.days} days. Recruitment assistance and bulk hiring: custom pricing (contact Looso).`,
+    `- Featured job promotion: ${JOB_PROMOTION_KEYS.map((k) => `${JOB_PROMOTIONS[k].label} ${JOB_PROMOTIONS[k].days} days ${birr(JOB_PROMOTIONS[k].amount)} (${JOB_PROMOTIONS[k].benefit})`).join("; ")}. Standard job postings remain included in employer subscriptions or available through the single post option.`,
+    `- Premium business profiles, featured service providers, featured business listings and recruitment assistance are no longer offered.`,
     settings.supportPhone ? `- Support phone: ${settings.supportPhone}` : "- Support phone: not published; use Chat with Looso Support or /contact.",
     settings.supportEmail ? `- Support email: ${settings.supportEmail}` : "",
   ];

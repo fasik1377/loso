@@ -605,11 +605,16 @@ describe.skipIf(!enabled)("workflows (database)", async () => {
     const paid = await db.job.findUniqueOrThrow({ where: { id: job.id } });
     expect(paid.paidUntil!.getTime()).toBeGreaterThan(Date.now() + 29 * 86_400_000);
 
-    // Promotion: Urgent Hiring, 300 ETB / 30 days.
+    // Promotion: Urgent Hiring, 3,000 ETB / 15 days.
     const promo = await ps.requestPaidService(emp, { kind: "JOB_PROMOTION", jobId: job.id, packageKey: "URGENT", method: "telebirr_transfer" });
-    expect(promo.amountMinor).toBe(300_00);
+    expect(promo.amountMinor).toBe(3_000_00);
     await ps.approveJobPlan(admin, promo.id);
-    expect(await db.job.findUniqueOrThrow({ where: { id: job.id } })).toMatchObject({ isFeatured: true, promotion: "URGENT" });
+    const promoted = await db.job.findUniqueOrThrow({ where: { id: job.id } });
+    expect(promoted).toMatchObject({ isFeatured: true, promotion: "URGENT" });
+    expect(promoted.featuredUntil!.getTime()).toBeGreaterThan(Date.now() + 14 * 86_400_000);
+    expect(promoted.featuredUntil!.getTime()).toBeLessThan(Date.now() + 16 * 86_400_000);
+    // Premium Job was removed from the price list.
+    await expect(ps.requestPaidService(emp, { kind: "JOB_PROMOTION", jobId: job.id, packageKey: "PREMIUM", method: "cash_office" })).rejects.toThrow();
 
     // Vacancy limit: 5 active vacancies for 1–99 employees (single paid posts don't count).
     for (let i = 0; i < 5; i++) {
@@ -618,17 +623,14 @@ describe.skipIf(!enabled)("workflows (database)", async () => {
     await expect(jobs.createJob(emp, input, true)).rejects.toThrow(/up to 5 active vacancies/);
     await jobs.createJob(emp, input, false); // a draft is always allowed
 
-    // Premium profile priced from the list; subscription priced by size.
-    expect((await ps.requestPaidService(emp, { kind: "PREMIUM_PROFILE", period: "YEARLY", method: "bank_transfer" })).amountMinor).toBe(1_500_00);
+    // Premium profile is no longer sold; subscription priced by size.
+    await expect(ps.requestPaidService(emp, { kind: "PREMIUM_PROFILE", period: "YEARLY", method: "bank_transfer" })).rejects.toThrow(/no longer offered/);
+    await expect(ps.requestPaidService(emp, { kind: "FEATURED_LISTING", method: "bank_transfer" })).rejects.toThrow(/no longer offered/);
     expect((await ps.requestPaidService(emp, { kind: "JOB_PLAN", period: "MONTHLY", method: "bank_transfer" })).amountMinor).toBe(200_00);
 
-    // Featured service provider: 100 ETB / 7 days.
+    // Featured service provider is no longer sold.
     const { user: worker } = await activeWorker();
-    const feat = await ps.requestPaidService(worker, { kind: "FEATURED_PROVIDER", method: "cash_office" });
-    expect(feat.amountMinor).toBe(100_00);
-    await ps.approveJobPlan(admin, feat.id);
-    const wp = await db.workerProfile.findUniqueOrThrow({ where: { userId: worker.id } });
-    expect(wp.featuredUntil!.getTime()).toBeGreaterThan(Date.now() + 6 * 86_400_000);
+    await expect(ps.requestPaidService(worker, { kind: "FEATURED_PROVIDER", method: "cash_office" })).rejects.toThrow(/no longer offered/);
 
     // Sponsored lifetime membership for a selected job seeker: no payment needed.
     const seeker = await register("WORKER");

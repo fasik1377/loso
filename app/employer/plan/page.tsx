@@ -2,18 +2,17 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
-import { BadgeCheck, Briefcase, CalendarCheck, Clock, EyeOff, Megaphone, Receipt, Sparkles, Star, Zap } from "lucide-react";
+import { BadgeCheck, Briefcase, CalendarCheck, Clock, EyeOff, Megaphone, Receipt, Star, Zap } from "lucide-react";
 import { requireRolePage } from "@/lib/auth/guards";
 import { getSettings } from "@/lib/settings";
 import { describePaidService, employerPlanState } from "@/lib/services/job-plans";
 import { paymentMethodLabel } from "@/lib/domain/payment-methods";
 import {
   COMPANY_SIZE_LABEL,
-  FEATURED_LISTING,
+  AD_PACKAGES,
   INTRODUCTORY_NOTE,
   JOB_PROMOTIONS,
   JOB_PROMOTION_KEYS,
-  PREMIUM_PROFILE,
   SINGLE_JOB_POST,
   SUBSCRIPTION,
   birr,
@@ -47,6 +46,8 @@ export default async function EmployerPlanPage() {
   const openJobs = jobs.filter((j) => j.status !== "DRAFT");
   const lastRejected = plans.find((p) => p.status === "REJECTED" && !pending.some((q) => q.kind === p.kind));
   const pendingKinds = new Set(pending.map((p) => p.kind));
+  // Premium profiles and featured listings are no longer sold; show one only while an earlier purchase still runs.
+  const legacyActive = !!((company.premiumUntil && company.premiumUntil > now) || (company.featuredUntil && company.featuredUntil > now));
   const jobTitle = (id: string | null) => jobs.find((j) => j.id === id)?.title ?? null;
 
   return (
@@ -57,7 +58,7 @@ export default async function EmployerPlanPage() {
       />
 
       {/* Where the company stands */}
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className={`grid gap-3 ${legacyActive ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
         <StatusTile ok={approved} icon={<BadgeCheck className="h-5 w-5" />} title="Company verification" text={approved ? "Verified (one-time fee paid)" : "Not verified yet"} />
         <StatusTile
           ok={!!activeUntil || company.isDemo}
@@ -65,8 +66,8 @@ export default async function EmployerPlanPage() {
           title="Job posting subscription"
           text={company.isDemo ? "Demo company: always shown" : activeUntil ? `Active until ${formatDate(activeUntil)}` : "None: jobs are hidden unless paid one by one"}
         />
-        <StatusTile
-          ok={!!(company.premiumUntil && company.premiumUntil > now)}
+        {legacyActive && <StatusTile
+          ok
           icon={<Star className="h-5 w-5" />}
           title="Premium profile / featured listing"
           text={[
@@ -75,7 +76,7 @@ export default async function EmployerPlanPage() {
           ]
             .filter(Boolean)
             .join(" · ")}
-        />
+        />}
       </div>
 
       {pending.length > 0 && (
@@ -142,39 +143,16 @@ export default async function EmployerPlanPage() {
                 icon={<Zap className="h-5 w-5" />}
                 title="Featured job promotion"
                 tag="Optional promotion"
-                text="Your job is shown first, with a badge, in job lists and on the home page."
+                text="Make one job stand out. Standard job postings remain included in your subscription or the single post option."
               >
                 <PaidServiceForm
                   kind="JOB_PROMOTION"
                   optionName="packageKey"
-                  options={JOB_PROMOTION_KEYS.map((k) => ({ value: k, label: JOB_PROMOTIONS[k].label, amountMinor: JOB_PROMOTIONS[k].amount, note: `${JOB_PROMOTIONS[k].days} days` }))}
+                  options={JOB_PROMOTION_KEYS.map((k) => ({ value: k, label: JOB_PROMOTIONS[k].label, amountMinor: JOB_PROMOTIONS[k].amount, note: `${JOB_PROMOTIONS[k].days} days · ${JOB_PROMOTIONS[k].benefit}` }))}
                   jobs={openJobs.map((j) => ({ id: j.id, title: j.title }))}
                 />
               </Section>
 
-              <Section icon={<Star className="h-5 w-5" />} title="Premium business profile" tag="Monthly or yearly" text="A Premium badge on your company page and jobs, and your company listed first among companies hiring.">
-                {pendingKinds.has("PREMIUM_PROFILE") ? (
-                  <Waiting />
-                ) : (
-                  <PaidServiceForm
-                    kind="PREMIUM_PROFILE"
-                    optionName="period"
-                    defaultOption="YEARLY"
-                    options={[
-                      { value: "MONTHLY", label: "Monthly", amountMinor: PREMIUM_PROFILE.MONTHLY, note: "1 month" },
-                      { value: "YEARLY", label: "Yearly", amountMinor: PREMIUM_PROFILE.YEARLY, note: "12 months", badge: "Best value" },
-                    ]}
-                  />
-                )}
-              </Section>
-
-              <Section icon={<Sparkles className="h-5 w-5" />} title="Featured business listing" tag="Optional promotion" text={`${birr(FEATURED_LISTING.amount)} for ${FEATURED_LISTING.days} days: your company is highlighted at the top of “Companies hiring now” on the home page.`}>
-                {pendingKinds.has("FEATURED_LISTING") ? (
-                  <Waiting />
-                ) : (
-                  <PaidServiceForm kind="FEATURED_LISTING" options={[{ value: "LISTING", label: `${FEATURED_LISTING.days} days`, amountMinor: FEATURED_LISTING.amount }]} />
-                )}
-              </Section>
             </div>
 
             <div className="space-y-4">
@@ -190,15 +168,8 @@ export default async function EmployerPlanPage() {
                   <h2 className="flex items-center gap-2 font-semibold text-ink">
                     <Megaphone className="h-4 w-4 text-brand" aria-hidden="true" /> Website advertising
                   </h2>
-                  <p className="text-muted">Bronze to Diamond packages, from 100 ETB for 7 days.</p>
+                  <p className="text-muted">Silver to Diamond packages, from {birr(AD_PACKAGES.SILVER.amount)} for {AD_PACKAGES.SILVER.days} days.</p>
                   <ButtonLink href="/employer/advertisements" variant="outline" size="sm">Create an ad</ButtonLink>
-                </CardBody>
-              </Card>
-              <Card className="h-fit">
-                <CardBody className="space-y-1 text-sm">
-                  <h2 className="font-semibold text-ink">Recruitment assistance & bulk hiring</h2>
-                  <p className="text-muted">Custom pricing. Talk to us about your hiring needs.</p>
-                  <Link href="/support/chat" className="font-semibold text-brand hover:underline">Chat with Looso</Link>
                 </CardBody>
               </Card>
               <p className="text-xs text-muted">

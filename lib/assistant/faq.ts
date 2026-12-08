@@ -4,11 +4,8 @@ import {
   AD_PACKAGES,
   AD_PACKAGE_KEYS,
   COMPANY_VERIFICATION,
-  FEATURED_LISTING,
-  FEATURED_PROVIDER,
   JOB_PROMOTIONS,
   JOB_PROMOTION_KEYS,
-  PREMIUM_PROFILE,
   SINGLE_JOB_POST,
   SUBSCRIPTION,
   birr,
@@ -34,7 +31,7 @@ const TOPICS: Topic[] = [
   {
     keys: /\b(promot\w*|featured job|premium job|urgent|boost|highlight)\b|ተለይቶ|አስቸኳይ/i,
     answer: () =>
-      `Featured job promotion (your job is shown first, with a badge):\n${JOB_PROMOTION_KEYS.map((k) => `• ${JOB_PROMOTIONS[k].label}: ${JOB_PROMOTIONS[k].days} days, ${birr(JOB_PROMOTIONS[k].amount)}`).join("\n")}\nBuy it from “Plans & promotions” in your employer menu (/employer/plan).`,
+      `Featured job promotion (optional):\n${JOB_PROMOTION_KEYS.map((k) => `• ${JOB_PROMOTIONS[k].label}: ${JOB_PROMOTIONS[k].days} days, ${birr(JOB_PROMOTIONS[k].amount)}. ${JOB_PROMOTIONS[k].benefit}`).join("\n")}\nStandard job postings remain included in your subscription or the single post option. Buy it from “Plans & promotions” in your employer menu (/employer/plan).`,
   },
   {
     keys: /\b(subscri\w*|plan|plans|post(ing)? (a )?jobs?|vacanc\w*|monthly|yearly|annual|single (job )?post)\b|ምዝገባ ጥቅል|ፓኬጅ|በወር|በዓመት|ክፍት የስራ/i,
@@ -44,7 +41,7 @@ const TOPICS: Topic[] = [
   {
     keys: /\b(premium (business )?profile|featured (business )?listing|featured (service )?provider|get featured|recruit\w*|bulk hiring)\b/i,
     answer: () =>
-      `Other paid services:\n• Premium business profile: ${birr(PREMIUM_PROFILE.MONTHLY)} per month or ${birr(PREMIUM_PROFILE.YEARLY)} per year.\n• Featured business listing: ${birr(FEATURED_LISTING.amount)} for ${FEATURED_LISTING.days} days.\n• Featured service provider (workers): ${birr(FEATURED_PROVIDER.amount)} for ${FEATURED_PROVIDER.days} days, from your dashboard.\n• Recruitment assistance and bulk hiring: custom pricing; contact Looso.`,
+      `Premium business profiles, featured business listings, featured service providers and recruitment assistance are no longer offered. To stand out, employers can buy a Featured Job or Urgent Hiring promotion (/employer/plan) or a website advertisement package. See /pricing.`,
   },
   {
     keys: /\b(compan\w*|employer\w*|business|licen[cs]e|verif\w*)\b|ድርጅት|ቀጣሪ|ፈቃድ|ማረጋገጫ|dirijjit/i,
@@ -54,7 +51,7 @@ const TOPICS: Topic[] = [
   {
     keys: /\b(price|prices|pricing|cost|costs|fee|fees|pay|payment|how much|birr|etb|free|charge)\b|ዋጋ|ክፍያ|ብር|ነጻ|ስንት|gatiw|kaffal|birri/i,
     answer: (s) =>
-      `Looso prices (ETB, introductory):\n• Job seekers & workers: ${member(s)} once, a lifetime membership. No renewals; applying for jobs is always free.\n• Employers: registration is free; company verification is a one-time ${birr(COMPANY_VERIFICATION.SMALL)} (1–99 employees) or ${birr(COMPANY_VERIFICATION.LARGE)} (100+).\n• Job posting: from ${birr(SUBSCRIPTION.SMALL.MONTHLY)} a month, or ${birr(SINGLE_JOB_POST.amount)} per single post.\n• Ads from ${birr(AD_PACKAGES.BRONZE.amount)}, job promotions from ${birr(JOB_PROMOTIONS.FEATURED.amount)}.\nYou pay in cash at the Looso office or by bank / Telebirr transfer, then press “I have paid” and an admin confirms it. Full list: /pricing.`,
+      `Looso prices (ETB, introductory):\n• Job seekers & workers: ${member(s)} once, a lifetime membership. No renewals; applying for jobs is always free.\n• Employers: registration is free; company verification is a one-time ${birr(COMPANY_VERIFICATION.SMALL)} (1–99 employees) or ${birr(COMPANY_VERIFICATION.LARGE)} (100+).\n• Job posting: from ${birr(SUBSCRIPTION.SMALL.MONTHLY)} a month, or ${birr(SINGLE_JOB_POST.amount)} per single post.\n• Ads from ${birr(AD_PACKAGES.SILVER.amount)}, job promotions from ${birr(JOB_PROMOTIONS.FEATURED.amount)}.\nYou pay in cash at the Looso office or by bank / Telebirr transfer, then press “I have paid” and an admin confirms it. Full list: /pricing.`,
   },
   {
     keys: /\b(hire|hiring|find (a )?(worker|someone|plumber|electrician|tailor|cleaner|mechanic)|service|services|customer)\b|ባለሙያ|አገልግሎት|መቅጠር/i,

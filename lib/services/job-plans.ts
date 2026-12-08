@@ -11,7 +11,9 @@ import {
   FEATURED_LISTING,
   FEATURED_PROVIDER,
   JOB_PROMOTIONS,
+  promotionLabel,
   PREMIUM_PROFILE,
+  RETIRED_SERVICES,
   SINGLE_JOB_POST,
   addDays,
   birr,
@@ -41,7 +43,7 @@ export const PAID_SERVICE_LABEL: Record<PaidServiceKind, string> = {
 export function describePaidService(p: { kind: PaidServiceKind; period: string | null; packageKey: string | null }, jobTitle?: string | null): string {
   const parts: string[] = [PAID_SERVICE_LABEL[p.kind]];
   if (p.period && (p.kind === "JOB_PLAN" || p.kind === "PREMIUM_PROFILE")) parts.push(PERIOD_LABEL[p.period as JobPlanPeriodKey]);
-  if (p.kind === "JOB_PROMOTION" && p.packageKey && p.packageKey in JOB_PROMOTIONS) parts.push(JOB_PROMOTIONS[p.packageKey as JobPromotionKey].label);
+  if (p.kind === "JOB_PROMOTION" && p.packageKey) parts.push(promotionLabel(p.packageKey));
   if (jobTitle) parts.push(`“${jobTitle}”`);
   return parts.join(" · ");
 }
@@ -81,6 +83,7 @@ export interface PaidServiceRequest {
 
 /** Works out what is being bought, for whom, and the price (never trusted from the browser). */
 async function priceRequest(user: SessionUser, r: PaidServiceRequest) {
+  if ((RETIRED_SERVICES as readonly string[]).includes(r.kind)) throw new AppError("This service is no longer offered. See the Pricing page for current options.");
   if (r.kind === "FEATURED_PROVIDER") {
     if (!user.roles.includes("WORKER")) throw forbidden("Only workers can be featured as service providers.");
     return { companyId: null, jobId: null, userId: user.id, amountMinor: FEATURED_PROVIDER.amount, period: null, packageKey: null, ownerId: user.id, title: null };
@@ -193,7 +196,8 @@ async function activate(actor: SessionUser, planId: string, input: { method?: Pa
         endsAt = addDays(startsAt, SINGLE_JOB_POST.days);
         what = `“${job.title}” is visible to workers until ${formatDate(endsAt)}.`;
       } else {
-        const pkg = JOB_PROMOTIONS[(plan.packageKey ?? "FEATURED") as JobPromotionKey];
+        // A "Premium Job" bought before it was retired still gets the 15 days it was sold with.
+        const pkg = plan.packageKey === "PREMIUM" ? { label: promotionLabel("PREMIUM"), days: 15 } : JOB_PROMOTIONS[(plan.packageKey ?? "FEATURED") as JobPromotionKey] ?? JOB_PROMOTIONS.FEATURED;
         startsAt = extendFrom(job.featuredUntil, now);
         endsAt = addDays(startsAt, pkg.days);
         what = `“${job.title}” is promoted as ${pkg.label} until ${formatDate(endsAt)}.`;

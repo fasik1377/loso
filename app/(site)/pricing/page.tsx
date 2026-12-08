@@ -1,10 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense, type ReactNode } from "react";
-import Link from "next/link";
 import { connection } from "next/server";
 import {
   ArrowRight,
-  BadgeCheck,
   Banknote,
   Briefcase,
   Building2,
@@ -14,7 +12,6 @@ import {
   Megaphone,
   MousePointerClick,
   ShieldCheck,
-  Sparkles,
   Star,
   UserRound,
   Zap,
@@ -24,11 +21,9 @@ import {
   AD_PACKAGES,
   AD_PACKAGE_KEYS,
   COMPANY_VERIFICATION,
-  FEATURED_LISTING,
-  FEATURED_PROVIDER,
   INTRODUCTORY_NOTE,
   JOB_PROMOTIONS,
-  PREMIUM_PROFILE,
+  JOB_PROMOTION_KEYS,
   SINGLE_JOB_POST,
   SUBSCRIPTION,
   WORKER_FREE,
@@ -91,7 +86,6 @@ function SectionTitle({ id, eyebrow, title, text }: { id: string; eyebrow: strin
 
 /** Ad tiers get their medal colour as a top stripe and icon tint. */
 const TIER: Record<AdPackageKey, { stripe: string; tint: string }> = {
-  BRONZE: { stripe: "bg-[#b0713c]", tint: "text-[#b0713c]" },
   SILVER: { stripe: "bg-[#8e9aa8]", tint: "text-[#6f7c8b]" },
   GOLD: { stripe: "bg-gold", tint: "text-gold-600" },
   PLATINUM: { stripe: "bg-[#5b6b82]", tint: "text-[#5b6b82]" },
@@ -134,7 +128,7 @@ async function PricingContent() {
               ["#job-seekers", "For job seekers"],
               ["#employers", "For employers"],
               ["#advertising", "Advertising"],
-              ["#promotions", "Promotions & extras"],
+              ["#promotions", "Job promotions"],
               ["#how-to-pay", "How to pay"],
             ].map(([href, label]) => (
               <a key={href} href={href} className="rounded-full bg-white/10 px-3.5 py-1.5 font-medium ring-1 ring-white/20 hover:bg-white/20">
@@ -229,8 +223,8 @@ async function PricingContent() {
 
         {/* 4. Advertising */}
         <section className="space-y-6">
-          <SectionTitle id="advertising" eyebrow="4 · Website advertisement packages" title="Put your business in front of Hawassa." />
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+          <SectionTitle id="advertising" eyebrow="4 · Website advertisement packages" title="Put your business in front of Hawassa." text={`From ${n(AD_PACKAGES.SILVER.amount)} ETB for ${AD_PACKAGES.SILVER.days} days. Higher packages add homepage placement and social media promotion.`} />
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {AD_PACKAGE_KEYS.map((k) => {
               const p = AD_PACKAGES[k];
               return (
@@ -251,43 +245,30 @@ async function PricingContent() {
           </div>
         </section>
 
-        {/* 5 + 6. Promotions & extras */}
+        {/* 5. Featured job promotion */}
         <section className="space-y-6">
-          <SectionTitle id="promotions" eyebrow="5–6 · Promotions & other services" title="Stand out when it matters." text="All optional. Buy them from your dashboard whenever you need them." />
-          <div className="grid gap-4 md:grid-cols-3">
-            {(
-              [
-                ["FEATURED", <Star key="i" className="h-5 w-5" />],
-                ["PREMIUM", <Crown key="i" className="h-5 w-5" />],
-                ["URGENT", <Zap key="i" className="h-5 w-5" />],
-              ] as const
-            ).map(([k, icon]) => (
-              <article key={k} className="rounded-2xl border border-line bg-card p-5">
-                <div className="flex items-center justify-between">
-                  <span className="rounded-xl bg-gold-50 p-2.5 text-gold-600" aria-hidden="true">{icon}</span>
-                  <Tag kind="promotion" />
-                </div>
-                <h3 className="mt-4 font-bold text-ink">{JOB_PROMOTIONS[k].label}</h3>
-                <p className="text-sm text-muted">{JOB_PROMOTIONS[k].days} days at the top of job lists, with a badge</p>
-                <div className="mt-3"><Price minor={JOB_PROMOTIONS[k].amount} size="md" /></div>
-              </article>
-            ))}
+          <SectionTitle id="promotions" eyebrow="5 · Featured job promotion" title="Stand out when it matters." text="Optional. Boost one job from your Plans & promotions page whenever you need more applicants." />
+          <div className="grid gap-4 md:grid-cols-2">
+            {JOB_PROMOTION_KEYS.map((k) => {
+              const p = JOB_PROMOTIONS[k];
+              const urgent = k === "URGENT";
+              return (
+                <article key={k} className={cx("flex flex-col rounded-3xl border bg-card p-7", urgent ? "border-gold ring-1 ring-gold/40" : "border-line")}>
+                  <div className="flex items-center justify-between">
+                    <span className="rounded-xl bg-gold-50 p-2.5 text-gold-600" aria-hidden="true">{urgent ? <Zap className="h-5 w-5" /> : <Star className="h-5 w-5" />}</span>
+                    <Tag kind="promotion" />
+                  </div>
+                  <h3 className="mt-4 text-lg font-bold text-ink">{p.label}</h3>
+                  <div className="mt-2"><Price minor={p.amount} per={`${p.days} days`} size="md" /></div>
+                  <p className="mt-3 flex-1 text-sm text-muted">{p.benefit}</p>
+                </article>
+              );
+            })}
           </div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              { icon: <BadgeCheck className="h-5 w-5" />, title: "Premium business profile", price: <><Price minor={PREMIUM_PROFILE.MONTHLY} per="month" size="md" /><p className="text-sm text-muted">or {n(PREMIUM_PROFILE.YEARLY)} ETB / year</p></>, text: "Premium badge, listed first among companies hiring." },
-              { icon: <Sparkles className="h-5 w-5" />, title: "Featured service provider", price: <Price minor={FEATURED_PROVIDER.amount} per={`${FEATURED_PROVIDER.days} days`} size="md" />, text: "For workers: shown first to customers." },
-              { icon: <Building2 className="h-5 w-5" />, title: "Featured business listing", price: <Price minor={FEATURED_LISTING.amount} per={`${FEATURED_LISTING.days} days`} size="md" />, text: "Highlighted at the top of companies hiring." },
-              { icon: <Handshake className="h-5 w-5" />, title: "Recruitment & bulk hiring", price: <p className="font-display text-2xl font-extrabold text-ink">Custom</p>, text: <>We help you hire at scale. <Link href="/contact" className="font-semibold text-brand underline">Contact us</Link></> },
-            ].map((x) => (
-              <article key={x.title} className="flex flex-col rounded-2xl border border-line bg-card p-5">
-                <span className="w-fit rounded-xl bg-brand-50 p-2.5 text-brand" aria-hidden="true">{x.icon}</span>
-                <h3 className="mt-4 font-bold text-ink">{x.title}</h3>
-                <div className="mt-2">{x.price}</div>
-                <p className="mt-2 text-sm text-muted">{x.text}</p>
-              </article>
-            ))}
-          </div>
+          <p className="flex items-start gap-2 rounded-xl bg-canvas p-4 text-sm text-muted">
+            <Briefcase className="mt-0.5 h-4 w-4 shrink-0 text-brand" aria-hidden="true" />
+            Standard job postings remain included in employer subscriptions or available through the individual posting option.
+          </p>
         </section>
 
         {/* How to pay */}
