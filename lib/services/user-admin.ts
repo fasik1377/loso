@@ -349,15 +349,25 @@ export async function adminSetOffersServices(actor: SessionUser, userId: string,
 export async function grantSponsoredMembership(actor: SessionUser, userId: string, note?: string) {
   if (!userCan(actor, "payments.review")) throw forbidden("You don't have the privilege to waive fees.");
   const { roles } = await loadTarget(actor, userId);
-  if (!roles.includes("WORKER")) throw new AppError("Sponsored memberships are for job seekers and workers.");
+  // Workers: a sponsored lifetime membership. Companies: free verification for a selected launch partner
+  // (the business licence is still reviewed; the fee is all that is waived).
+  const employer = roles.includes("EMPLOYER");
+  if (!employer && !roles.includes("WORKER")) throw new AppError("Only job seekers, workers and companies have a one-time fee to waive.");
   const payment = await db.registrationPayment.findUnique({ where: { userId } });
-  if (payment && (payment.status === "VERIFIED" || payment.status === "WAIVED")) throw conflict("This membership is already paid or sponsored.");
+  if (payment && (payment.status === "VERIFIED" || payment.status === "WAIVED")) throw conflict(employer ? "This company's verification fee is already paid or waived." : "This membership is already paid or sponsored.");
   const settings = await getSettings();
-  const data = { status: "WAIVED" as const, reviewedById: actor.id, reviewedAt: new Date(), reviewNote: `Sponsored lifetime membership${note ? `: ${note}` : ""}` };
+  const companySize = employer ? (await db.company.findFirst({ where: { ownerId: userId }, select: { sizeBand: true } }))?.sizeBand : null;
+  const label = employer ? "Free verification (launch partner)" : "Sponsored lifetime membership";
+  const data = { status: "WAIVED" as const, reviewedById: actor.id, reviewedAt: new Date(), reviewNote: `${label}${note ? `: ${note}` : ""}` };
   if (payment) await db.registrationPayment.update({ where: { userId }, data });
-  else await db.registrationPayment.create({ data: { userId, amountMinor: settings.registrationFeeMinor, currency: settings.registrationFeeCurrency, ...data } });
+  else await db.registrationPayment.create({ data: { userId, amountMinor: registrationFeeFor(roles, settings, companySize), currency: settings.registrationFeeCurrency, ...data } });
   await Promise.all([
-    audit({ actorId: actor.id, action: "payment.sponsor", entityType: "User", entityId: userId, metadata: { note: note ?? null } }),
-    notify({ userId, type: "PAYMENT", title: "Your Looso membership is sponsored", body: "Your lifetime membership is free: no payment is needed. Continue with your account steps.", link: "/account-status" }),
+    audit({ actorId: actor.id, action: "payment.sponsor", entityType: "User", entityId: userId, metadata: { note: note ?? null, kind: employer ? "company_verification" : "worker_membership" } }),
+    notify(
+      employer
+        ? { userId, type: "PAYMENT", title: "Free company verification", body: "As a Looso launch partner, your company verification fee is waived. A Looso admin still reviews your business licence.", link: "/account-status" }
+        : { userId, type: "PAYMENT", title: "Your Looso membership is sponsored", body: "Your lifetime membership is free: no payment is needed. Continue with your account steps.", link: "/account-status" },
+    ),
   ]);
+  return { employer };
 }

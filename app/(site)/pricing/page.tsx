@@ -12,6 +12,7 @@ import {
   Megaphone,
   MousePointerClick,
   ShieldCheck,
+  Sparkles,
   Star,
   UserRound,
   Zap,
@@ -20,16 +21,29 @@ import { getSettings } from "@/lib/settings";
 import {
   AD_PACKAGES,
   AD_PACKAGE_KEYS,
+  BULK_HIRING_FEATURES,
   COMPANY_VERIFICATION,
+  FEATURED_LISTING,
+  FEATURED_LISTING_FEATURES,
+  FEATURED_PROVIDER,
+  FEATURED_PROVIDER_FEATURES,
   INTRODUCTORY_NOTE,
+  JOB_POSTING_RULES,
   JOB_PROMOTIONS,
   JOB_PROMOTION_KEYS,
+  LAUNCH_OFFER_MONTHS,
+  PREMIUM_PROFILE,
+  PREMIUM_PROFILE_FEATURES,
   SINGLE_JOB_POST,
   SUBSCRIPTION,
+  SUBSCRIPTION_BENEFITS,
+  VERIFICATION_RULES,
   WORKER_FREE,
+  launchOfferActive,
   type AdPackageKey,
 } from "@/lib/domain/pricing";
 import { ButtonLink, cx } from "@/components/ui/primitives";
+import { PAYMENT_METHODS, PAYMENT_METHOD_LABELS } from "@/lib/domain/payment-methods";
 import { SitePageSkeleton } from "@/components/layout/site-page-skeleton";
 
 export const metadata: Metadata = {
@@ -98,6 +112,8 @@ async function PricingContent() {
   const membership = settings.registrationFeeMinor;
   const S = SUBSCRIPTION.SMALL;
   const L = SUBSCRIPTION.LARGE;
+  const launch = launchOfferActive(settings.adLaunchOfferEndsOn);
+  const launchEnds = launch ? new Date(`${settings.adLaunchOfferEndsOn}T12:00:00+03:00`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : null;
 
   return (
     <div>
@@ -106,7 +122,7 @@ async function PricingContent() {
         <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-16">
           <p className="text-sm font-semibold text-gold">Pricing in Ethiopian Birr</p>
           <h1 className="mt-2 max-w-3xl font-display text-4xl font-extrabold tracking-tight sm:text-5xl">Pay once to work. Pay only for what you post.</h1>
-          <p className="mt-4 max-w-2xl text-lg text-white/75">Clear prices, no surprises. Pay in cash at the Looso office or by bank / Telebirr transfer, and an administrator confirms it.</p>
+          <p className="mt-4 max-w-2xl text-lg text-white/75">Clear prices, no surprises. Pay by Telebirr, CBE Birr, bank transfer, M-Pesa or cash at the Looso office, and an administrator confirms it.</p>
 
           <div className="mt-10 grid gap-4 sm:grid-cols-3">
             {[
@@ -129,6 +145,7 @@ async function PricingContent() {
               ["#employers", "For employers"],
               ["#advertising", "Advertising"],
               ["#promotions", "Job promotions"],
+              ["#other-services", "Other services"],
               ["#how-to-pay", "How to pay"],
             ].map(([href, label]) => (
               <a key={href} href={href} className="rounded-full bg-white/10 px-3.5 py-1.5 font-medium ring-1 ring-white/20 hover:bg-white/20">
@@ -199,7 +216,7 @@ async function PricingContent() {
                   <Checklist
                     items={[
                       <>Up to <strong>{plan.p.maxVacancies} active vacancies</strong> at a time</>,
-                      "Unlimited standard job posts within that limit",
+                      ...SUBSCRIPTION_BENEFITS,
                       <>Basic employer registration: <strong>free</strong></>,
                       <>Company verification: <strong>{n(plan.verify)} ETB</strong>, one time</>,
                     ]}
@@ -219,11 +236,27 @@ async function PricingContent() {
             </div>
             <Price minor={SINGLE_JOB_POST.amount} per={`${SINGLE_JOB_POST.days} days`} size="md" />
           </div>
+          <div className="grid gap-4 md:grid-cols-2">
+            <div className="rounded-2xl border border-line bg-card p-5">
+              <p className="mb-3 flex items-center gap-2 font-semibold text-ink"><ShieldCheck className="h-4 w-4 text-brand" aria-hidden="true" /> Company verification</p>
+              <Checklist items={[...VERIFICATION_RULES]} />
+            </div>
+            <div className="rounded-2xl border border-line bg-card p-5">
+              <p className="mb-3 flex items-center gap-2 font-semibold text-ink"><Briefcase className="h-4 w-4 text-brand" aria-hidden="true" /> Job posting rules</p>
+              <Checklist items={[...JOB_POSTING_RULES]} />
+            </div>
+          </div>
         </section>
 
         {/* 4. Advertising */}
         <section className="space-y-6">
-          <SectionTitle id="advertising" eyebrow="4 · Website advertisement packages" title="Put your business in front of Hawassa." text={`From ${n(AD_PACKAGES.SILVER.amount)} ETB for ${AD_PACKAGES.SILVER.days} days. Higher packages add homepage placement and social media promotion.`} />
+          <SectionTitle id="advertising" eyebrow="4 · Website advertisement packages" title="Put your business in front of Hawassa." text="For businesses and organizations advertising their products, services and brands on Looso." />
+          {launch && (
+            <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-gold p-4 text-on-gold">
+              <Sparkles className="h-5 w-5 shrink-0" aria-hidden="true" />
+              <p className="font-semibold">Launch offer: every package at half price for the first {LAUNCH_OFFER_MONTHS} months of our launch campaign{launchEnds ? `, until ${launchEnds}` : ""}.</p>
+            </div>
+          )}
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {AD_PACKAGE_KEYS.map((k) => {
               const p = AD_PACKAGES[k];
@@ -234,9 +267,20 @@ async function PricingContent() {
                     <p className={cx("flex items-center gap-1.5 text-sm font-bold uppercase tracking-wide", TIER[k].tint)}>
                       <Megaphone className="h-4 w-4" aria-hidden="true" /> {p.label}
                     </p>
-                    <div className="mt-3"><Price minor={p.amount} size="md" /></div>
+                    {launch ? (
+                      <>
+                        <div className="mt-3"><Price minor={p.launchAmount} size="md" /></div>
+                        <p className="text-sm text-muted"><s>{n(p.amount)} ETB</s> official price</p>
+                      </>
+                    ) : (
+                      <div className="mt-3"><Price minor={p.amount} size="md" /></div>
+                    )}
                     <p className="text-sm font-medium text-ink">{p.days} days</p>
-                    <p className="mt-3 flex-1 text-sm text-muted">{p.benefit}</p>
+                    <ul className="mt-3 flex-1 space-y-1.5 text-sm text-muted">
+                      {p.features.map((f) => (
+                        <li key={f} className="flex gap-1.5"><Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-success" aria-hidden="true" /> {f}</li>
+                      ))}
+                    </ul>
                     {k === "DIAMOND" && <span className="mt-3 w-fit rounded-full bg-brand px-2.5 py-0.5 text-[11px] font-bold text-on-brand">Biggest reach</span>}
                   </div>
                 </article>
@@ -260,7 +304,7 @@ async function PricingContent() {
                   </div>
                   <h3 className="mt-4 text-lg font-bold text-ink">{p.label}</h3>
                   <div className="mt-2"><Price minor={p.amount} per={`${p.days} days`} size="md" /></div>
-                  <p className="mt-3 flex-1 text-sm text-muted">{p.benefit}</p>
+                  <div className="mt-4 flex-1"><Checklist items={[...p.features]} /></div>
                 </article>
               );
             })}
@@ -271,12 +315,32 @@ async function PricingContent() {
           </p>
         </section>
 
+        {/* 6. Other paid services */}
+        <section className="space-y-6">
+          <SectionTitle id="other-services" eyebrow="6 · Other paid services" title="More ways to be seen." />
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              { icon: <Crown className="h-5 w-5" />, title: "Premium business profile", price: <><Price minor={PREMIUM_PROFILE.MONTHLY} per="month" size="md" /><p className="text-sm text-muted">or {n(PREMIUM_PROFILE.YEARLY)} ETB / 12 months</p></>, items: PREMIUM_PROFILE_FEATURES },
+              { icon: <Sparkles className="h-5 w-5" />, title: "Featured service provider", price: <Price minor={FEATURED_PROVIDER.amount} per={`${FEATURED_PROVIDER.days} days`} size="md" />, items: FEATURED_PROVIDER_FEATURES },
+              { icon: <Building2 className="h-5 w-5" />, title: "Featured business listing", price: <Price minor={FEATURED_LISTING.amount} per={`${FEATURED_LISTING.days} days`} size="md" />, items: FEATURED_LISTING_FEATURES },
+              { icon: <Handshake className="h-5 w-5" />, title: "Bulk hiring & recruitment assistance", price: <p className="font-display text-2xl font-extrabold text-ink">Custom quote</p>, items: BULK_HIRING_FEATURES },
+            ].map((x) => (
+              <article key={x.title} className="flex flex-col rounded-2xl border border-line bg-card p-5">
+                <span className="w-fit rounded-xl bg-brand-50 p-2.5 text-brand" aria-hidden="true">{x.icon}</span>
+                <h3 className="mt-4 font-bold text-ink">{x.title}</h3>
+                <div className="mt-2">{x.price}</div>
+                <div className="mt-3"><Checklist items={[...x.items]} /></div>
+              </article>
+            ))}
+          </div>
+        </section>
+
         {/* How to pay */}
         <section className="space-y-6">
           <SectionTitle id="how-to-pay" eyebrow="How paying works" title="Three simple steps." />
           <ol className="grid gap-4 md:grid-cols-3">
             {[
-              { icon: <Banknote className="h-5 w-5" />, title: "Pay", text: "In cash at the Looso office, or by bank or Telebirr transfer to Looso's official account." },
+              { icon: <Banknote className="h-5 w-5" />, title: "Pay", text: `By ${PAYMENT_METHODS.filter((m) => m !== "cash_office").map((m) => PAYMENT_METHOD_LABELS[m]).join(", ")}, or in cash at the Looso office.` },
               { icon: <MousePointerClick className="h-5 w-5" />, title: "Press “I have paid”", text: "On your account status or Plans & promotions page, say how you paid." },
               { icon: <ShieldCheck className="h-5 w-5" />, title: "We confirm it", text: "A Looso administrator checks the payment and the service starts at once. You get a receipt." },
             ].map((s, i) => (
@@ -298,7 +362,8 @@ async function PricingContent() {
           <div className="divide-y divide-line rounded-2xl border border-line bg-card">
             {[
               ["Do job seekers ever pay again?", "No. The 200 ETB membership is one time, for life. There are no renewals and no fees for applying for jobs."],
-              ["Is it free to register as an employer?", "Yes. You only pay the one-time company verification fee (300 ETB for 1–99 employees, 500 ETB for 100+) before posting jobs."],
+              ["Is it free to register as an employer?", "Yes. You only pay the one-time company verification fee (300 ETB for 1–99 employees, 500 ETB for 100+) before posting jobs. A Looso admin reviews your business licence too: payment alone does not guarantee the verified badge, and selected launch partners may be verified free."],
+              ["How long does a job posting stay up?", "30 days from publishing. You can renew it from your jobs list while your subscription is active, or pay 100 ETB for a single 30-day post."],
               ["What happens when my subscription ends?", "Your jobs stay saved but are hidden from workers until you renew. Renewing early adds the time after your current end date, so you never lose days."],
               ["What counts as an active vacancy?", "A published job. Small and medium businesses can have up to 5 at a time, large companies up to 20. Single paid posts don't count toward the limit."],
               ["Will prices change?", INTRODUCTORY_NOTE],

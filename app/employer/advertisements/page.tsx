@@ -10,6 +10,8 @@ import { Alert, Card, CardBody, EmptyState, PageHeader, Table } from "@/componen
 import { StatusBadge } from "@/components/ui/status";
 import { ActionForm, SubmitButton } from "@/components/ui/form";
 import { toggleAdPauseAction } from "@/lib/actions/employer";
+import { getSettings } from "@/lib/settings";
+import { LAUNCH_OFFER_MONTHS, launchOfferActive } from "@/lib/domain/pricing";
 import { AdForm } from "./ad-form";
 
 export const metadata: Metadata = { title: "Advertising" };
@@ -18,14 +20,20 @@ export default async function AdvertisementsPage({ searchParams }: PageProps<"/e
   const user = await requireRolePage("EMPLOYER");
   const sp = await searchParams;
   const ads = await db.advertisement.findMany({ where: { ownerId: user.id }, include: { placements: true }, orderBy: { createdAt: "desc" } });
-  const stats = await adStats(ads.map((a) => a.id));
+  const [stats, settings] = await Promise.all([adStats(ads.map((a) => a.id)), getSettings()]);
+  const launch = launchOfferActive(settings.adLaunchOfferEndsOn);
 
   return (
     <div className="space-y-6">
       <PageHeader title="Advertising" description="Promote your business on Looso. Every ad is reviewed before it goes live and is clearly labelled “Sponsored”." />
       {str(sp, "created") && <Alert tone="success">Advertisement submitted. You&apos;ll be notified when it is reviewed.</Alert>}
-      <Alert title="Payment for advertising">
-        Advertising is billed separately from worker registration fees. Online ad payments are not enabled yet — Looso staff will contact you with pricing and payment instructions after review.
+      {launch ? (
+        <Alert tone="success" title="Launch offer: half price">
+          For the first {LAUNCH_OFFER_MONTHS} months of our launch campaign every ad package costs half the official price, until {formatDate(new Date(`${settings.adLaunchOfferEndsOn}T12:00:00+03:00`))}.
+        </Alert>
+      ) : null}
+      <Alert title="How to pay for an ad">
+        Pay by Telebirr, CBE Birr, bank transfer, M-Pesa or cash at the Looso office, then submit your ad below with “I have paid”. A Looso admin checks the payment and the ad together.
       </Alert>
 
       {ads.length === 0 ? (
@@ -76,7 +84,7 @@ export default async function AdvertisementsPage({ searchParams }: PageProps<"/e
       <Card>
         <CardBody>
           <h2 className="mb-4 font-semibold text-ink">Create an advertisement</h2>
-          <AdForm />
+          <AdForm launch={launch} />
         </CardBody>
       </Card>
     </div>

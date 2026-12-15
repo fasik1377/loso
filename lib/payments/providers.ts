@@ -28,8 +28,10 @@ export const manualProvider: PaymentProvider = {
 };
 
 export const MANUAL_METHODS = [
-  { id: "bank_transfer", label: "Bank transfer / deposit" },
   { id: "telebirr_transfer", label: "Telebirr transfer to merchant number" },
+  { id: "cbe_birr", label: "CBE Birr" },
+  { id: "bank_transfer", label: "Bank transfer / deposit" },
+  { id: "mpesa", label: "M-Pesa (where supported)" },
   { id: "cash_office", label: "Cash at Looso office (receipt number)" },
 ] as const;
 

@@ -13,7 +13,6 @@ import {
   JOB_PROMOTIONS,
   promotionLabel,
   PREMIUM_PROFILE,
-  RETIRED_SERVICES,
   SINGLE_JOB_POST,
   addDays,
   birr,
@@ -83,7 +82,6 @@ export interface PaidServiceRequest {
 
 /** Works out what is being bought, for whom, and the price (never trusted from the browser). */
 async function priceRequest(user: SessionUser, r: PaidServiceRequest) {
-  if ((RETIRED_SERVICES as readonly string[]).includes(r.kind)) throw new AppError("This service is no longer offered. See the Pricing page for current options.");
   if (r.kind === "FEATURED_PROVIDER") {
     if (!user.roles.includes("WORKER")) throw forbidden("Only workers can be featured as service providers.");
     return { companyId: null, jobId: null, userId: user.id, amountMinor: FEATURED_PROVIDER.amount, period: null, packageKey: null, ownerId: user.id, title: null };

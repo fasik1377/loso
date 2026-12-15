@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
-import { storage } from "@/lib/storage";
+import { envSetting, storage, storageKind } from "@/lib/storage";
 import type { PlatformSettings } from "@/lib/settings";
 
 export type CheckState = "ok" | "warn" | "fail";
@@ -18,8 +18,8 @@ export interface SystemCheck {
  */
 export async function systemStatus(settings: PlatformSettings): Promise<SystemCheck[]> {
   const checks: SystemCheck[] = [];
-  const env = (k: string) => !!process.env[k]?.trim();
-  const driver = process.env.STORAGE_DRIVER ?? "local";
+  const env = (k: string) => !!envSetting(k);
+  const driver = storageKind();
   const prod = process.env.NODE_ENV === "production";
 
   // 1. File storage: configured, and can it really read the newest public picture?

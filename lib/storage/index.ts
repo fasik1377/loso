@@ -70,17 +70,33 @@ class S3Driver implements StorageDriver {
 
 let driver: StorageDriver | null = null;
 
+/**
+ * A setting as pasted into a hosting dashboard: values copied from .env often keep their quotes
+ * ("abc") or a trailing space/newline, which silently breaks signatures. Strip both.
+ */
+export function envSetting(name: string): string | undefined {
+  const v = process.env[name]?.trim().replace(/^(["'])([^]*)\1$/, "$2").trim();
+  return v || undefined;
+}
+
+/** STORAGE_DRIVER if set; otherwise Cloudinary when its settings exist (so forgetting STORAGE_DRIVER on the host can't break pictures). */
+export function storageKind(): string {
+  const explicit = envSetting("STORAGE_DRIVER")?.toLowerCase();
+  if (explicit) return explicit;
+  return envSetting("CLOUDINARY_CLOUD_NAME") && envSetting("CLOUDINARY_API_KEY") && envSetting("CLOUDINARY_API_SECRET") ? "cloudinary" : "local";
+}
+
 export function storage(): StorageDriver {
   if (driver) return driver;
-  const kind = process.env.STORAGE_DRIVER ?? "local";
+  const kind = storageKind();
   if (kind === "cloudinary") {
-    const cloud = process.env.CLOUDINARY_CLOUD_NAME;
-    const apiKey = process.env.CLOUDINARY_API_KEY;
-    const apiSecret = process.env.CLOUDINARY_API_SECRET;
+    const cloud = envSetting("CLOUDINARY_CLOUD_NAME");
+    const apiKey = envSetting("CLOUDINARY_API_KEY");
+    const apiSecret = envSetting("CLOUDINARY_API_SECRET");
     if (!cloud || !apiKey || !apiSecret) {
       throw new Error("STORAGE_DRIVER=cloudinary but CLOUDINARY_CLOUD_NAME / CLOUDINARY_API_KEY / CLOUDINARY_API_SECRET are not set");
     }
-    driver = new CloudinaryDriver(cloud, apiKey, apiSecret, process.env.CLOUDINARY_FOLDER || "looso");
+    driver = new CloudinaryDriver(cloud, apiKey, apiSecret, envSetting("CLOUDINARY_FOLDER") ?? "looso");
   } else if (kind === "s3") {
     const bucket = process.env.S3_BUCKET;
     if (!bucket || !process.env.S3_ACCESS_KEY_ID || !process.env.S3_SECRET_ACCESS_KEY) {

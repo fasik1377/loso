@@ -3,6 +3,7 @@
 import { Trash2 } from "lucide-react";
 import { createStaffAdAction, deleteAdAction, updateStaffAdAction } from "@/lib/actions/admin";
 import { ActionForm, Checkbox, Field, Input, Select, SubmitButton } from "@/components/ui/form";
+import { PAYMENT_METHODS, PAYMENT_METHOD_LABELS } from "@/lib/domain/payment-methods";
 
 const SLOTS = [
   { value: "HOME", label: "Homepage slider" },
@@ -88,11 +89,7 @@ export function StaffAdForm({ jobs, ad }: { jobs: { value: string; label: string
               <Field label="Paid via" name="paymentMethod">
                 <Select
                   name="paymentMethod"
-                  options={[
-                    { value: "bank_transfer", label: "Bank transfer" },
-                    { value: "telebirr_transfer", label: "Telebirr" },
-                    { value: "cash_office", label: "Cash (receipt)" },
-                  ]}
+                  options={PAYMENT_METHODS.map((m) => ({ value: m, label: PAYMENT_METHOD_LABELS[m] }))}
                 />
               </Field>
               <Field label="Payment reference" name="paymentReference" hint="Required when a fee is charged.">

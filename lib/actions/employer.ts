@@ -8,7 +8,7 @@ import { AppError, type ActionResult } from "@/lib/errors";
 import { assertActive, assertRole } from "@/lib/auth/guards";
 import { rateLimit } from "@/lib/rate-limit";
 import { formFile, saveUpload } from "@/lib/services/files";
-import { createJob, getEmployerCompany, setJobStatus, updateApplicationStatus, updateJob } from "@/lib/services/jobs";
+import { createJob, getEmployerCompany, renewJob, setJobStatus, updateApplicationStatus, updateJob } from "@/lib/services/jobs";
 import { createAdvertisement, ownerSetAdPaused } from "@/lib/services/ads";
 import { advertisementSchema, companySchema, formToObject, jobSchema, type JobInput } from "@/lib/validation/schemas";
 import { COMPANY_VERIFICATION } from "@/lib/domain/pricing";
@@ -90,6 +90,17 @@ export async function jobStatusAction(_: ActionResult | null, form: FormData): P
     await setJobStatus(user, id, to);
     revalidatePath("/employer/jobs");
     return { ok: true, message: "Job updated." };
+  });
+}
+
+/** Renew a published job's 30-day posting from today. */
+export async function renewJobAction(_: ActionResult | null, form: FormData): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await assertRole("EMPLOYER");
+    await renewJob(user, z.string().min(1).max(40).parse(form.get("id")));
+    revalidatePath("/employer/jobs");
+    revalidatePath("/jobs");
+    return { ok: true, message: "Renewed: shown for another 30 days." };
   });
 }
 

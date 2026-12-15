@@ -231,7 +231,8 @@ async function ApprovalsContent({ searchParams }: PageProps<"/admin/approvals">)
                         amount: feeText,
                         reportedMethod: reported?.method ?? null,
                         canConfirm: canConfirmPay,
-                        canSponsor: canConfirmPay && roles.includes("WORKER") && !feePaid,
+                        canSponsor: canConfirmPay && (roles.includes("WORKER") || roles.includes("EMPLOYER")) && !feePaid,
+                        sponsorFor: roles.includes("EMPLOYER") ? "EMPLOYER" : "WORKER",
                       }}
                       identity={{
                         state: id,

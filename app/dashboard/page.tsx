@@ -9,6 +9,8 @@ import { formatDate, timeAgo } from "@/lib/format";
 import { Alert, ButtonLink, Card, CardBody, EmptyState, PageHeader, Stat } from "@/components/ui/primitives";
 import { StatusBadge } from "@/components/ui/status";
 import { VISIBILITY_GAP_TEXT, workerVisibility } from "@/lib/domain/worker-visibility";
+import { PaidServiceForm } from "@/app/employer/plan/plan-form";
+import { FEATURED_PROVIDER, FEATURED_PROVIDER_FEATURES, birr } from "@/lib/domain/pricing";
 import { OfferServicesButton } from "./offer-services-button";
 
 export const metadata: Metadata = { title: "Dashboard" };
@@ -31,7 +33,7 @@ export default async function DashboardPage() {
   const idSaved = isWorker ? (await db.userProfile.findUnique({ where: { userId: user.id }, select: { nationalIdSubmittedAt: true } }))?.nationalIdSubmittedAt : null;
   const listing = workerProfile ? workerVisibility({ status: user.status, offersServices: workerProfile.offersServices, nationalIdSubmittedAt: idSaved }) : null;
 
-  // "Featured service provider" is no longer sold; earlier purchases run until they end.
+  const featuredPending = isWorker && workerProfile?.offersServices ? await db.paidService.count({ where: { userId: user.id, kind: "FEATURED_PROVIDER", status: "UNDER_REVIEW" } }) : 0;
   const featuredUntil = workerProfile?.featuredUntil && workerProfile.featuredUntil > new Date() ? workerProfile.featuredUntil : null;
 
   const profileGaps: string[] = [];
@@ -61,10 +63,25 @@ export default async function DashboardPage() {
         </Alert>
       )}
 
-      {workerProfile?.offersServices && featuredUntil && (
-        <Alert tone="success" title="You are a featured service provider">
-          Customers see you first, with a Featured mark, until {formatDate(featuredUntil)}.
-        </Alert>
+      {workerProfile?.offersServices && listing?.visible && (
+        <Card>
+          <CardBody className="space-y-3">
+            <div>
+              <h2 className="font-semibold text-ink">Featured service provider: {birr(FEATURED_PROVIDER.amount)} for {FEATURED_PROVIDER.days} days</h2>
+              <p className="text-sm text-muted">
+                {featuredUntil ? `You are a featured service provider until ${formatDate(featuredUntil)}. You can extend it now.` : "Optional. Get more customers:"}
+              </p>
+              <ul className="mt-1 space-y-0.5 text-sm text-muted">
+                {FEATURED_PROVIDER_FEATURES.map((f) => <li key={f}>✓ {f}</li>)}
+              </ul>
+            </div>
+            {featuredPending ? (
+              <p className="text-sm text-gold-600">Your payment is waiting for admin confirmation.</p>
+            ) : (
+              <PaidServiceForm kind="FEATURED_PROVIDER" options={[{ value: "FEATURED", label: `${FEATURED_PROVIDER.days} days`, amountMinor: FEATURED_PROVIDER.amount }]} />
+            )}
+          </CardBody>
+        </Card>
       )}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

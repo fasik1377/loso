@@ -18,8 +18,17 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/files/[id]">) {
     body = await storage().get(file.storageKey);
   } catch (e) {
     // Usually missing storage settings on this server (see Admin → Platform settings → System status).
-    console.error("[files] could not read from storage:", e instanceof Error ? e.message.slice(0, 160) : "unknown error");
-    return new NextResponse("This file is temporarily unavailable.", { status: 503, headers: { "Cache-Control": "no-store" } });
+    const message = e instanceof Error ? e.message : "";
+    console.error("[files] could not read from storage:", message.slice(0, 160) || "unknown error");
+    // A short, secret-free reason so the cause can be seen from the outside (e.g. "storage not configured").
+    const reason = /not set|disabled in production/i.test(message)
+      ? "storage settings are missing on this server"
+      : /\((401|403)\)/.test(message)
+        ? "storage credentials were rejected"
+        : /\(404\)/.test(message)
+          ? "file not found in storage (check CLOUDINARY_FOLDER)"
+          : "storage could not be reached";
+    return new NextResponse(`This file is temporarily unavailable: ${reason}.`, { status: 503, headers: { "Cache-Control": "no-store", "X-Storage-Error": reason } });
   }
   const isPublic = file.visibility === "PUBLIC";
   return new NextResponse(new Uint8Array(body), {

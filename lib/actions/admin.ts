@@ -311,6 +311,7 @@ export async function saveSettingsAction(_: ActionResult | null, form: FormData)
       maxActiveServiceRequestsPerCustomer: Number(form.get("maxActiveServiceRequestsPerCustomer")),
       supportPhone: String(form.get("supportPhone") ?? ""),
       supportEmail: String(form.get("supportEmail") ?? ""),
+      adLaunchOfferEndsOn: String(form.get("adLaunchOfferEndsOn") ?? "").trim(),
     };
     const parsed = settingsSchema.safeParse(candidate);
     if (!parsed.success) return invalid(parsed.error);

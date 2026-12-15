@@ -6,7 +6,7 @@ import { getEmployerCompany } from "@/lib/services/jobs";
 import { deadlinePassed, employerCanSetJobStatus } from "@/lib/domain/application";
 import { formatDate } from "@/lib/format";
 import { Alert, ButtonLink, EmptyState, PageHeader, Table } from "@/components/ui/primitives";
-import { jobVisible, jobsVisible, vacancyLimit } from "@/lib/domain/job-plans";
+import { jobVisible, jobsVisible, postingEndsAt, postingLive, vacancyLimit } from "@/lib/domain/job-plans";
 import { promotionLabel } from "@/lib/domain/pricing";
 import { StatusBadge } from "@/components/ui/status";
 import { JobStatusControls } from "./status-controls";
@@ -23,7 +23,7 @@ export default async function EmployerJobsPage() {
   const visible = company ? jobsVisible(company) : false;
   const planWaiting = company && !visible ? await db.paidService.count({ where: { companyId: company.id, kind: "JOB_PLAN", status: "UNDER_REVIEW" } }) : 0;
   const now = new Date();
-  const openCount = jobs.filter((j) => j.status === "PUBLISHED" && !(j.paidUntil && j.paidUntil > now)).length;
+  const openCount = jobs.filter((j) => j.status === "PUBLISHED" && !(j.paidUntil && j.paidUntil > now) && postingLive(j, now)).length;
   const limit = company ? vacancyLimit(company.sizeBand) : 0;
 
   return (
@@ -33,7 +33,7 @@ export default async function EmployerJobsPage() {
           <Alert tone="warning" title={planWaiting ? "Your payment is waiting for admin confirmation" : "Your jobs are hidden from workers"}>
             {planWaiting
               ? "As soon as a Looso admin approves your payment, your published jobs become visible."
-              : "Workers see your jobs while you have a job posting subscription, or for 30 days after paying for a single job post (100 ETB). "}
+              : "Workers see your jobs while you have a job posting subscription (each posting runs 30 days and can be renewed), or for 30 days after paying for a single job post (100 ETB). "}
             {!planWaiting && <Link href="/employer/plan" className="font-semibold underline">See plans & promotions</Link>}
           </Alert>
         </div>
@@ -65,7 +65,12 @@ export default async function EmployerJobsPage() {
                   <td>
                     <StatusBadge status={j.status} />
                     {expired && j.status === "PUBLISHED" && <p className="mt-1 text-xs text-muted">Deadline passed — hidden from search</p>}
-                    {company && !jobVisible(j, company) && j.status === "PUBLISHED" && <p className="mt-1 text-xs text-gold-600">Hidden: no subscription or paid post</p>}
+                    {company && !jobVisible(j, company) && j.status === "PUBLISHED" && (
+                      <p className="mt-1 text-xs text-gold-600">{visible && !postingLive(j, now) ? "Hidden: its 30 days have ended. Renew it." : "Hidden: no subscription or paid post"}</p>
+                    )}
+                    {company && visible && !company.isDemo && j.status === "PUBLISHED" && postingLive(j, now) && !(j.paidUntil && j.paidUntil > now) && (
+                      <p className="mt-1 text-xs text-muted">Shown until {formatDate(postingEndsAt(j)!)}</p>
+                    )}
                     {j.paidUntil && j.paidUntil > now && <p className="mt-1 text-xs text-success">Single post paid until {formatDate(j.paidUntil)}</p>}
                     {j.featuredUntil && j.featuredUntil > now && <p className="mt-1 text-xs text-gold-600">{promotionLabel(j.promotion)} until {formatDate(j.featuredUntil)}</p>}
                   </td>
@@ -79,6 +84,7 @@ export default async function EmployerJobsPage() {
                         id={j.id}
                         options={(["PUBLISHED", "PAUSED", "CLOSED"] as const).filter((s) => employerCanSetJobStatus(j.status, s))}
                         needsDeadline={j.status === "CLOSED" || expired}
+                        canRenew={visible && !company?.isDemo && j.status === "PUBLISHED" && !expired}
                       />
                     </div>
                   </td>

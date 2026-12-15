@@ -252,9 +252,9 @@ export async function sponsorMembershipAction(_: ActionResult | null, form: Form
   return safeAction(async () => {
     const actor = await assertPermission("payments.review");
     const id = userId(form);
-    await grantSponsoredMembership(actor, id, String(form.get("note") ?? "").trim().slice(0, 300) || undefined);
+    const { employer } = await grantSponsoredMembership(actor, id, String(form.get("note") ?? "").trim().slice(0, 300) || undefined);
     refresh(id);
     revalidatePath("/admin/approvals");
-    return { ok: true, message: "Sponsored lifetime membership granted. They were notified." };
+    return { ok: true, message: employer ? "Verification fee waived for this launch partner. They were notified." : "Sponsored lifetime membership granted. They were notified." };
   });
 }

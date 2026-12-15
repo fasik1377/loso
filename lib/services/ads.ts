@@ -5,7 +5,8 @@ import { db } from "@/lib/db";
 import { AppError, conflict, forbidden, notFound } from "@/lib/errors";
 import { audit } from "@/lib/audit";
 import { notify, notifyStaff } from "@/lib/notifications";
-import { AD_PACKAGES, addDays, birr } from "@/lib/domain/pricing";
+import { AD_PACKAGES, adPrice, addDays, birr } from "@/lib/domain/pricing";
+import { getSettings } from "@/lib/settings";
 import { PAYMENT_METHOD_LABELS } from "@/lib/domain/payment-methods";
 import { sanitizeDestinationUrl } from "@/lib/domain/ads";
 import type { AdPlacementSlot } from "@/lib/generated/prisma";
@@ -18,6 +19,8 @@ type StaffAdUpdate = z.output<typeof staffAdvertisementUpdateSchema>;
 
 export async function createAdvertisement(user: SessionUser, d: AdData, imageFileId: string | null) {
   const pkg = AD_PACKAGES[d.packageKey];
+  // Launch offer: half price during the first six months of the launch campaign.
+  const price = adPrice(d.packageKey, (await getSettings()).adLaunchOfferEndsOn);
   const destinationUrl = d.destinationUrl ? sanitizeDestinationUrl(d.destinationUrl) : null;
   if (d.destinationUrl && !destinationUrl) throw new AppError("The destination must be a valid http(s) link.");
   const ad = await db.advertisement.create({
@@ -33,18 +36,18 @@ export async function createAdvertisement(user: SessionUser, d: AdData, imageFil
       startsAt: d.startsAt,
       endsAt: addDays(d.startsAt, pkg.days),
       packageKey: d.packageKey,
-      chargeMinor: pkg.amount,
+      chargeMinor: price,
       currency: "ETB",
       paymentMethod: d.paymentMethod,
       payerReference: d.payerReference ?? null,
       placements: { create: pkg.slots.map((slot) => ({ slot })) },
     },
   });
-  await audit({ actorId: user.id, action: "ad.create", entityType: "Advertisement", entityId: ad.id, metadata: { packageKey: d.packageKey, chargeMinor: pkg.amount } });
+  await audit({ actorId: user.id, action: "ad.create", entityType: "Advertisement", entityId: ad.id, metadata: { packageKey: d.packageKey, chargeMinor: price } });
   await notifyStaff("ads.manage", {
     type: "PAYMENT",
     title: `New ${pkg.label} ad to review: ${d.title}`,
-    body: `${birr(pkg.amount)} by ${PAYMENT_METHOD_LABELS[d.paymentMethod]}. Approving it confirms the payment.`,
+    body: `${birr(price)}${price < pkg.amount ? " (launch price)" : ""} by ${PAYMENT_METHOD_LABELS[d.paymentMethod]}. Approving it confirms the payment.`,
     link: "/admin/advertisements",
   });
   return ad;

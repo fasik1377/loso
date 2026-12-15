@@ -593,21 +593,24 @@ describe.skipIf(!enabled)("workflows (database)", async () => {
     await db.user.update({ where: { id: employer.id }, data: { status: "ACTIVE" } });
     const emp = await sessionUser(employer.id);
     const input = jobSchema.parse({ title: "Test pricing job", description: "A job to test paid single posts and promotions.", employmentType: "FULL_TIME", experienceLevel: "ENTRY", workplaceType: "ON_SITE", salaryVisible: true, vacancies: 1, applicationMethod: "IN_APP", questions: [] });
-    const job = await jobs.createJob(emp, input, true);
-    const isPublic = async () => (await db.job.count({ where: { ...jobs.publicJobWhere(), id: job.id } })) === 1;
-    expect(await isPublic()).toBe(false); // no subscription yet
+    // Without a subscription a standard vacancy can't be published; a draft can be saved.
+    await expect(jobs.createJob(emp, input, true)).rejects.toThrow(/subscription isn't active/);
+    const job = await jobs.createJob(emp, input, false);
+    const isPublic = async (id = job.id) => (await db.job.count({ where: { ...jobs.publicJobWhere(), id } })) === 1;
+    expect(await isPublic()).toBe(false);
 
-    // Single job post: 100 ETB / 30 days, without a subscription.
+    // Single job post: 100 ETB / 30 days, without a subscription; then it can be published.
     const single = await ps.requestPaidService(emp, { kind: "SINGLE_JOB_POST", jobId: job.id, method: "cash_office" });
     expect(single.amountMinor).toBe(100_00);
     await ps.approveJobPlan(admin, single.id);
+    await jobs.setJobStatus(emp, job.id, "PUBLISHED");
     expect(await isPublic()).toBe(true);
     const paid = await db.job.findUniqueOrThrow({ where: { id: job.id } });
     expect(paid.paidUntil!.getTime()).toBeGreaterThan(Date.now() + 29 * 86_400_000);
 
-    // Promotion: Urgent Hiring, 3,000 ETB / 15 days.
+    // Promotion: Urgent Hiring, 400 ETB / 15 days; Featured Job 200 ETB.
     const promo = await ps.requestPaidService(emp, { kind: "JOB_PROMOTION", jobId: job.id, packageKey: "URGENT", method: "telebirr_transfer" });
-    expect(promo.amountMinor).toBe(3_000_00);
+    expect(promo.amountMinor).toBe(400_00);
     await ps.approveJobPlan(admin, promo.id);
     const promoted = await db.job.findUniqueOrThrow({ where: { id: job.id } });
     expect(promoted).toMatchObject({ isFeatured: true, promotion: "URGENT" });
@@ -615,22 +618,43 @@ describe.skipIf(!enabled)("workflows (database)", async () => {
     expect(promoted.featuredUntil!.getTime()).toBeLessThan(Date.now() + 16 * 86_400_000);
     // Premium Job was removed from the price list.
     await expect(ps.requestPaidService(emp, { kind: "JOB_PROMOTION", jobId: job.id, packageKey: "PREMIUM", method: "cash_office" })).rejects.toThrow();
+    expect((await ps.requestPaidService(emp, { kind: "JOB_PROMOTION", jobId: job.id, packageKey: "FEATURED", method: "cbe_birr" })).amountMinor).toBe(200_00);
+
+    // Subscription priced by size: 200 ETB / month for 1–99 employees.
+    const plan = await ps.requestPaidService(emp, { kind: "JOB_PLAN", period: "MONTHLY", method: "bank_transfer" });
+    expect(plan.amountMinor).toBe(200_00);
+    await ps.approveJobPlan(admin, plan.id);
+    const subEmp = await sessionUser(employer.id);
 
     // Vacancy limit: 5 active vacancies for 1–99 employees (single paid posts don't count).
+    const vacancies = [];
     for (let i = 0; i < 5; i++) {
-      await db.job.create({ data: { companyId: company.id, postedById: employer.id, title: `Test vacancy ${i}`, description: "x", employmentType: "FULL_TIME", status: "PUBLISHED", publishedAt: new Date() } });
+      vacancies.push(await db.job.create({ data: { companyId: company.id, postedById: employer.id, title: `Test vacancy ${i}`, description: "x", employmentType: "FULL_TIME", status: "PUBLISHED", publishedAt: new Date() } }));
     }
-    await expect(jobs.createJob(emp, input, true)).rejects.toThrow(/up to 5 active vacancies/);
-    await jobs.createJob(emp, input, false); // a draft is always allowed
+    await expect(jobs.createJob(subEmp, input, true)).rejects.toThrow(/up to 5 active vacancies/);
+    await jobs.createJob(subEmp, input, false); // a draft is always allowed
 
-    // Premium profile is no longer sold; subscription priced by size.
-    await expect(ps.requestPaidService(emp, { kind: "PREMIUM_PROFILE", period: "YEARLY", method: "bank_transfer" })).rejects.toThrow(/no longer offered/);
-    await expect(ps.requestPaidService(emp, { kind: "FEATURED_LISTING", method: "bank_transfer" })).rejects.toThrow(/no longer offered/);
-    expect((await ps.requestPaidService(emp, { kind: "JOB_PLAN", period: "MONTHLY", method: "bank_transfer" })).amountMinor).toBe(200_00);
+    // Standard postings run 30 days: an older one is hidden and frees a vacancy; renewing needs room again.
+    const old = vacancies[0]!;
+    await db.job.update({ where: { id: old.id }, data: { publishedAt: new Date(Date.now() - 31 * 86_400_000) } });
+    expect(await isPublic(old.id)).toBe(false);
+    expect(await isPublic(vacancies[1]!.id)).toBe(true);
+    const fresh = await jobs.createJob(subEmp, input, true);
+    await expect(jobs.renewJob(subEmp, old.id)).rejects.toThrow(/up to 5 active vacancies/);
+    await jobs.setJobStatus(subEmp, fresh.id, "CLOSED");
+    await jobs.renewJob(subEmp, old.id);
+    expect(await isPublic(old.id)).toBe(true);
 
-    // Featured service provider is no longer sold.
+    // Other paid services: premium profile 150 / 1,500 ETB, featured listing 150 ETB / 15 days.
+    expect((await ps.requestPaidService(emp, { kind: "PREMIUM_PROFILE", period: "YEARLY", method: "bank_transfer" })).amountMinor).toBe(1_500_00);
+    expect((await ps.requestPaidService(emp, { kind: "FEATURED_LISTING", method: "mpesa" })).amountMinor).toBe(150_00);
+
+    // Featured service provider: 100 ETB / 7 days.
     const { user: worker } = await activeWorker();
-    await expect(ps.requestPaidService(worker, { kind: "FEATURED_PROVIDER", method: "cash_office" })).rejects.toThrow(/no longer offered/);
+    const feat = await ps.requestPaidService(worker, { kind: "FEATURED_PROVIDER", method: "telebirr_transfer" });
+    expect(feat.amountMinor).toBe(100_00);
+    await ps.approveJobPlan(admin, feat.id);
+    expect((await db.workerProfile.findUniqueOrThrow({ where: { userId: worker.id } })).featuredUntil!.getTime()).toBeGreaterThan(Date.now() + 6 * 86_400_000);
 
     // Sponsored lifetime membership for a selected job seeker: no payment needed.
     const seeker = await register("WORKER");
@@ -670,7 +694,8 @@ describe.skipIf(!enabled)("workflows (database)", async () => {
     await expect(jobs.applyToJob(worker, { jobId: draft.id, resumeId: undefined, coverLetter: undefined, answers: {} })).rejects.toThrow();
 
     await db.company.updateMany({ where: { ownerId: employer.id }, data: { status: "APPROVED" } });
-    await jobs.setJobStatus(employer, draft.id, "PUBLISHED");
+    // Verified, but no job posting subscription yet: a standard vacancy can't go live.
+    await expect(jobs.setJobStatus(employer, draft.id, "PUBLISHED")).rejects.toThrow(/subscription isn't active/);
     const q = await db.jobQuestion.findFirstOrThrow({ where: { jobId: draft.id } });
 
     // Paid job posting: hidden from workers until the company pays and an admin approves.
@@ -678,7 +703,7 @@ describe.skipIf(!enabled)("workflows (database)", async () => {
     const admin = await staff("ADMIN");
     const isPublic = async () => (await db.job.count({ where: { ...jobs.publicJobWhere(), id: draft.id } })) === 1;
     expect(await isPublic()).toBe(false);
-    await expect(jobs.applyToJob(worker, { jobId: draft.id, resumeId: undefined, coverLetter: undefined, answers: { [q.id]: "3" } })).rejects.toThrow(/not open/);
+    await expect(jobs.applyToJob(worker, { jobId: draft.id, resumeId: undefined, coverLetter: undefined, answers: { [q.id]: "3" } })).rejects.toThrow();
     const first = await plans.requestJobPlan(employer, { period: "MONTHLY", method: "bank_transfer", payerReference: "FT123" });
     expect(first).toMatchObject({ status: "UNDER_REVIEW", amountMinor: 200_00 });
     await expect(plans.requestJobPlan(employer, { period: "YEARLY", method: "cash_office" })).rejects.toThrow(/already have a payment/);
@@ -690,6 +715,8 @@ describe.skipIf(!enabled)("workflows (database)", async () => {
     const ok = await plans.approveJobPlan(admin, yearly.id);
     expect(ok.receiptNumber).toMatch(/^LOOSO-P-/);
     await expect(plans.approveJobPlan(admin, yearly.id)).rejects.toThrow(/already been handled/);
+    expect(await isPublic()).toBe(false); // still a draft
+    await jobs.setJobStatus(employer, draft.id, "PUBLISHED");
     expect(await isPublic()).toBe(true);
     // Renewing early adds the new month after the current end date.
     const company = await db.company.findFirstOrThrow({ where: { ownerId: employer.id } });

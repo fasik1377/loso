@@ -3,7 +3,7 @@
  * subscription (monthly or yearly, priced by company size), or while that one job has a paid
  * single post (100 ETB / 30 days). Prices and limits live in lib/domain/pricing.ts.
  */
-import { SUBSCRIPTION, SUBSCRIPTION_MONTHS, sizeOf } from "./pricing";
+import { STANDARD_POST_DAYS, SUBSCRIPTION, SUBSCRIPTION_MONTHS, addDays, sizeOf } from "./pricing";
 
 export const JOB_PLAN_PERIODS = ["MONTHLY", "YEARLY"] as const;
 export type JobPlanPeriodKey = (typeof JOB_PLAN_PERIODS)[number];
@@ -42,7 +42,27 @@ export function jobsVisible(company: { isDemo: boolean; jobsVisibleUntil: Date |
   return company.isDemo || (!!company.jobsVisibleUntil && company.jobsVisibleUntil > now);
 }
 
-/** One job: shown under the company's subscription, or on its own paid single post. */
-export function jobVisible(job: { paidUntil?: Date | null }, company: { isDemo: boolean; jobsVisibleUntil: Date | null }, now: Date = new Date()) {
-  return jobsVisible(company, now) || (!!job.paidUntil && job.paidUntil > now);
+/** Standard postings published before this moment have run their 30 days. */
+export function postingCutoff(now: Date = new Date()): Date {
+  return addDays(now, -STANDARD_POST_DAYS);
+}
+
+/** When a standard posting stops being shown (it can be renewed). */
+export function postingEndsAt(job: { publishedAt?: Date | null }): Date | null {
+  return job.publishedAt ? addDays(job.publishedAt, STANDARD_POST_DAYS) : null;
+}
+
+/** A standard (subscription) posting is live for 30 days from publishing. */
+export function postingLive(job: { publishedAt?: Date | null }, now: Date = new Date()): boolean {
+  return !!job.publishedAt && job.publishedAt >= postingCutoff(now);
+}
+
+/**
+ * One job: shown under the company's subscription while its posting is within 30 days,
+ * or on its own paid single post. Demo listings are always shown.
+ */
+export function jobVisible(job: { paidUntil?: Date | null; publishedAt?: Date | null }, company: { isDemo: boolean; jobsVisibleUntil: Date | null }, now: Date = new Date()) {
+  if (company.isDemo) return true;
+  if (job.paidUntil && job.paidUntil > now) return true;
+  return jobsVisible(company, now) && postingLive(job, now);
 }

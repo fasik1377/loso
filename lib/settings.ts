@@ -16,6 +16,8 @@ export const settingsSchema = z.object({
   maxActiveServiceRequestsPerCustomer: z.number().int().min(1).max(100),
   supportPhone: z.string().max(30),
   supportEmail: z.string().max(120),
+  /** Last day of the advertisement launch offer ("YYYY-MM-DD"); empty = official prices. */
+  adLaunchOfferEndsOn: z.string().regex(/^(\d{4}-\d{2}-\d{2})?$/, "Use a date, or leave it empty"),
 });
 
 export type PlatformSettings = z.infer<typeof settingsSchema>;
@@ -31,6 +33,8 @@ export const DEFAULT_SETTINGS: PlatformSettings = {
   maxActiveServiceRequestsPerCustomer: 10,
   supportPhone: "",
   supportEmail: "",
+  // The launch campaign's first six months; an admin can move or clear it in Platform settings.
+  adLaunchOfferEndsOn: "2027-06-10",
 };
 
 export async function getSettings(): Promise<PlatformSettings> {

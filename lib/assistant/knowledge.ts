@@ -1,7 +1,26 @@
 import "server-only";
 import { formatMoney } from "@/lib/money";
 import type { PlatformSettings } from "@/lib/settings";
-import { AD_PACKAGES, AD_PACKAGE_KEYS, COMPANY_VERIFICATION, JOB_PROMOTIONS, JOB_PROMOTION_KEYS, SINGLE_JOB_POST, SUBSCRIPTION, birr } from "@/lib/domain/pricing";
+import {
+  AD_PACKAGES,
+  AD_PACKAGE_KEYS,
+  BULK_HIRING_FEATURES,
+  COMPANY_VERIFICATION,
+  FEATURED_LISTING,
+  FEATURED_PROVIDER,
+  JOB_POSTING_RULES,
+  JOB_PROMOTIONS,
+  JOB_PROMOTION_KEYS,
+  PREMIUM_PROFILE,
+  PREMIUM_PROFILE_FEATURES,
+  SINGLE_JOB_POST,
+  SUBSCRIPTION,
+  SUBSCRIPTION_BENEFITS,
+  VERIFICATION_RULES,
+  adPrice,
+  birr,
+  launchOfferActive,
+} from "@/lib/domain/pricing";
 
 /**
  * What the website assistant knows about Looso. Kept as one stable text so the API can cache it;
@@ -24,7 +43,7 @@ The site is available in English, Amharic (አማርኛ) and Sidaamu Afoo (langu
 After signing up, the "Account status" page (/account-status) shows each step: pay the fee, verify identity or company, then admin approval. People are notified when approved.
 
 # Paying fees
-Fees are paid manually (cash at the Looso office, bank transfer or Telebirr transfer). After paying, the person presses "I have paid" on the Account status page and an administrator confirms the payment. Online card checkout is not available yet. The official account numbers are shown under "How to pay" on the Account status page.
+Fees are paid manually (Telebirr, CBE Birr, bank transfer, M-Pesa where supported, or cash at the Looso office). After paying, the person presses "I have paid" on the Account status page and an administrator confirms the payment. Online card checkout is not available yet. The official account numbers are shown under "How to pay" on the Account status page.
 
 # Company job posting
 A company's job posts are shown to workers while the company has an active job posting subscription, or (without a subscription) for 30 days after paying for a single job post. Both, and all promotions, are bought from "Plans & promotions" in the employer menu (/employer/plan) and confirmed by an admin. Subscriptions allow unlimited standard posts within an active-vacancy limit. Renewing early adds the time after the current end date. Ads are created under "Advertising" (/employer/advertisements). Full price list: /pricing.
@@ -48,15 +67,19 @@ export function assistantCurrentValues(settings: PlatformSettings): string {
   const money = (minor: number) => (minor === 0 ? "currently waived (free)" : formatMoney(minor, settings.registrationFeeCurrency));
   const lines = [
     "# Current values (from Looso's settings)",
-    "All prices are in Ethiopian Birr (ETB) and are introductory prices that may be revised later.",
+    "All prices are in Ethiopian Birr (ETB).",
     `- Job seeker / worker lifetime membership: ${money(settings.registrationFeeMinor)}, one time, never renewed. Free after that: profile, CV upload, job search and applications, registering skills and services, CV improvement. Selected job seekers may get a sponsored (free) membership.`,
-    `- Employer registration: free. Company verification (one time): ${birr(COMPANY_VERIFICATION.SMALL)} for 1–99 employees, ${birr(COMPANY_VERIFICATION.LARGE)} for 100+ employees.`,
+    `- Employer registration: free. Company verification (one time): ${birr(COMPANY_VERIFICATION.SMALL)} for 1–99 employees, ${birr(COMPANY_VERIFICATION.LARGE)} for 100+ employees. ${VERIFICATION_RULES.join(" ")}`,
+    `- Subscription benefits: ${SUBSCRIPTION_BENEFITS.join("; ")}. Rules: ${JOB_POSTING_RULES.join(" ")}`,
     `- Job posting subscription, 1–99 employees: ${birr(SUBSCRIPTION.SMALL.MONTHLY)} per month or ${birr(SUBSCRIPTION.SMALL.YEARLY)} per year, up to ${SUBSCRIPTION.SMALL.maxVacancies} active vacancies.`,
     `- Job posting subscription, 100+ employees: ${birr(SUBSCRIPTION.LARGE.MONTHLY)} per month or ${birr(SUBSCRIPTION.LARGE.YEARLY)} per year, up to ${SUBSCRIPTION.LARGE.maxVacancies} active vacancies.`,
     `- Single job post without a subscription: ${birr(SINGLE_JOB_POST.amount)} for ${SINGLE_JOB_POST.days} days.`,
-    `- Ad packages: ${AD_PACKAGE_KEYS.map((k) => `${AD_PACKAGES[k].label} ${AD_PACKAGES[k].days} days ${birr(AD_PACKAGES[k].amount)} (${AD_PACKAGES[k].benefit})`).join("; ")}.`,
-    `- Featured job promotion: ${JOB_PROMOTION_KEYS.map((k) => `${JOB_PROMOTIONS[k].label} ${JOB_PROMOTIONS[k].days} days ${birr(JOB_PROMOTIONS[k].amount)} (${JOB_PROMOTIONS[k].benefit})`).join("; ")}. Standard job postings remain included in employer subscriptions or available through the single post option.`,
-    `- Premium business profiles, featured service providers, featured business listings and recruitment assistance are no longer offered.`,
+    `- Ad packages (official prices): ${AD_PACKAGE_KEYS.map((k) => `${AD_PACKAGES[k].label} ${AD_PACKAGES[k].days} days ${birr(AD_PACKAGES[k].amount)} (${AD_PACKAGES[k].features.join(", ")})`).join("; ")}.`,
+    launchOfferActive(settings.adLaunchOfferEndsOn)
+      ? `- Advertisement launch offer, first six months of the launch campaign, until ${settings.adLaunchOfferEndsOn}: ${AD_PACKAGE_KEYS.map((k) => `${AD_PACKAGES[k].label} ${birr(adPrice(k, settings.adLaunchOfferEndsOn))}`).join(", ")}.`
+      : "- The advertisement launch offer has ended; official ad prices apply.",
+    `- Featured job promotion: ${JOB_PROMOTION_KEYS.map((k) => `${JOB_PROMOTIONS[k].label} ${JOB_PROMOTIONS[k].days} days ${birr(JOB_PROMOTIONS[k].amount)} (${JOB_PROMOTIONS[k].features.join(", ")})`).join("; ")}. Standard job postings remain included in employer subscriptions or available through the single post option.`,
+    `- Premium business profile: ${birr(PREMIUM_PROFILE.MONTHLY)} per month or ${birr(PREMIUM_PROFILE.YEARLY)} per year (${PREMIUM_PROFILE_FEATURES.join(", ")}). Featured service provider: ${birr(FEATURED_PROVIDER.amount)} for ${FEATURED_PROVIDER.days} days. Featured business listing: ${birr(FEATURED_LISTING.amount)} for ${FEATURED_LISTING.days} days. Bulk hiring and recruitment assistance: ${BULK_HIRING_FEATURES.join("; ")}.`,
     settings.supportPhone ? `- Support phone: ${settings.supportPhone}` : "- Support phone: not published; use Chat with Looso Support or /contact.",
     settings.supportEmail ? `- Support email: ${settings.supportEmail}` : "",
   ];

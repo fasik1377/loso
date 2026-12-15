@@ -1,13 +1,19 @@
 "use client";
 
-import { jobStatusAction } from "@/lib/actions/employer";
+import { jobStatusAction, renewJobAction } from "@/lib/actions/employer";
 import { ActionForm, SubmitButton, inputClass } from "@/components/ui/form";
 
 const LABEL = { PUBLISHED: "Publish", PAUSED: "Pause", CLOSED: "Close" } as const;
 
-export function JobStatusControls({ id, options, needsDeadline }: { id: string; options: ("PUBLISHED" | "PAUSED" | "CLOSED")[]; needsDeadline: boolean }) {
+export function JobStatusControls({ id, options, needsDeadline, canRenew = false }: { id: string; options: ("PUBLISHED" | "PAUSED" | "CLOSED")[]; needsDeadline: boolean; canRenew?: boolean }) {
   return (
     <>
+      {canRenew && (
+        <ActionForm action={renewJobAction} className="space-y-0">
+          <input type="hidden" name="id" value={id} />
+          <SubmitButton size="sm" pendingText="…">Renew 30 days</SubmitButton>
+        </ActionForm>
+      )}
       {options.map((s) =>
         s === "PUBLISHED" && needsDeadline ? (
           <ActionForm key={s} action={jobStatusAction} className="flex items-end gap-1 space-y-0">

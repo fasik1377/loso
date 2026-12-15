@@ -13,7 +13,7 @@ type StepKey = "fee" | "id" | "approve";
 export interface MemberStepsProps {
   userId: string;
   firstName: string;
-  fee: { state: StepState; summary: string; due: boolean; amount: string | null; reportedMethod: string | null; canConfirm: boolean; canSponsor?: boolean };
+  fee: { state: StepState; summary: string; due: boolean; amount: string | null; reportedMethod: string | null; canConfirm: boolean; canSponsor?: boolean; sponsorFor?: "WORKER" | "EMPLOYER" };
   identity: { state: StepState; summary: string; docsWaiting: boolean; docs: { id: string; label: string; href: string | null }[] };
 }
 
@@ -108,8 +108,8 @@ function FeePanel({ userId, fee }: { userId: string; fee: MemberStepsProps["fee"
     {fee.canSponsor && (
       <ActionForm action={sponsorMembershipAction} className="space-y-2 border-t border-line pt-3">
         <input type="hidden" name="id" value={userId} />
-        <p className="text-xs text-muted">Or, for a selected job seeker: no payment, free for life.</p>
-        <SubmitButton size="sm" variant="outline" pendingText="Saving…">Grant sponsored lifetime membership</SubmitButton>
+        <p className="text-xs text-muted">{fee.sponsorFor === "EMPLOYER" ? "Or, for a selected launch partner: free verification (you still check the business licence)." : "Or, for a selected job seeker: no payment, free for life."}</p>
+        <SubmitButton size="sm" variant="outline" pendingText="Saving…">{fee.sponsorFor === "EMPLOYER" ? "Give free verification" : "Grant sponsored lifetime membership"}</SubmitButton>
       </ActionForm>
     )}
     </div>

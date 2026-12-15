@@ -304,7 +304,7 @@ const staffAdContent = z.object({
 export const staffAdvertisementSchema = staffAdContent
   .extend({
     charge: z.coerce.number().min(0, "Enter 0 or more").max(10_000_000).transform((n) => Math.round(n * 100)),
-    paymentMethod: z.enum(["bank_transfer", "telebirr_transfer", "cash_office"]),
+    paymentMethod: z.enum(PAYMENT_METHODS),
     paymentReference: optionalText(64).pipe(z.string().regex(/^[A-Za-z0-9-_/]+$/, "Use only letters, numbers, - _ /").optional()),
   })
   .refine((d) => d.endsAt > d.startsAt, { path: ["endsAt"], message: "End date must be after the start date" })

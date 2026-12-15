@@ -8,14 +8,18 @@ import { PAYMENT_METHODS, PAYMENT_METHOD_LABELS } from "@/lib/domain/payment-met
 import { ActionForm, Field, Input, SubmitButton, inputClass } from "@/components/ui/form";
 import { cx } from "@/components/ui/primitives";
 
-/** Advertise on Looso: choose a package (Bronze … Diamond); it sets the length, placements and price. */
-export function AdForm() {
+/**
+ * Advertise on Looso: choose a package (Silver … Diamond); it sets the length, placements and price.
+ * `launch` = the launch offer is on (half price); the server decides and charges the same.
+ */
+export function AdForm({ launch = false }: { launch?: boolean }) {
   const [pkg, setPkg] = useState<AdPackageKey>("GOLD");
+  const price = (k: AdPackageKey) => (launch ? AD_PACKAGES[k].launchAmount : AD_PACKAGES[k].amount);
   return (
     <ActionForm action={createAdAction}>
       <fieldset>
         <legend className="mb-2 text-sm font-medium text-ink">Choose a package <span className="text-danger">*</span></legend>
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
           {AD_PACKAGE_KEYS.map((k) => {
             const p = AD_PACKAGES[k];
             const active = pkg === k;
@@ -25,9 +29,12 @@ export function AdForm() {
                 <span className="flex items-center justify-between text-sm font-semibold text-ink">
                   {p.label} {active && <CheckCircle2 className="h-4 w-4 text-brand" aria-hidden="true" />}
                 </span>
-                <span className="text-lg font-bold text-brand">{birr(p.amount)}</span>
+                <span className="text-lg font-bold text-brand">{birr(price(k))}</span>
+                {launch && <span className="text-xs text-muted"><s>{birr(p.amount)}</s> · launch offer</span>}
                 <span className="text-xs font-medium text-ink">{p.days} days</span>
-                <span className="mt-1 text-xs text-muted">{p.benefit}</span>
+                <ul className="mt-1 space-y-0.5 text-xs text-muted">
+                  {p.features.map((f) => <li key={f}>• {f}</li>)}
+                </ul>
               </label>
             );
           })}
@@ -69,7 +76,7 @@ export function AdForm() {
         <Input name="image" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif" />
       </Field>
       <p className="text-xs text-muted">The ad runs for {AD_PACKAGES[pkg].days} days from the start date. A Looso admin checks the ad and your payment, then it goes live. Social media promotions are arranged by the Looso team.</p>
-      <SubmitButton variant="gold" pendingText="Submitting…">I have paid {birr(AD_PACKAGES[pkg].amount)}: submit my ad</SubmitButton>
+      <SubmitButton variant="gold" pendingText="Submitting…">I have paid {birr(price(pkg))}: submit my ad</SubmitButton>
     </ActionForm>
   );
 }

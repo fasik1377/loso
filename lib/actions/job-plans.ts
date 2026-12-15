@@ -11,8 +11,7 @@ import { formatDate } from "@/lib/format";
 import { approveJobPlan, recordJobPlanPayment, rejectJobPlan, requestPaidService } from "@/lib/services/job-plans";
 import { safeAction } from "./safe";
 
-// Services on sale (premium profiles and featured listings/providers are no longer offered).
-const KINDS = ["JOB_PLAN", "SINGLE_JOB_POST", "JOB_PROMOTION"] as const;
+const KINDS = ["JOB_PLAN", "SINGLE_JOB_POST", "JOB_PROMOTION", "PREMIUM_PROFILE", "FEATURED_LISTING", "FEATURED_PROVIDER"] as const;
 const period = (form: FormData) => z.enum(JOB_PLAN_PERIODS, { message: "Choose monthly or yearly" }).parse(form.get("period"));
 const method = (form: FormData) => z.enum(PAYMENT_METHODS, { message: "Choose how you paid" }).parse(form.get("method"));
 const text = (form: FormData, name: string, max: number) => String(form.get(name) ?? "").trim().slice(0, max) || undefined;
@@ -37,7 +36,7 @@ export async function requestPaidServiceAction(_: ActionResult | null, form: For
     const kind = z.enum(KINDS, { message: "Choose what you are paying for" }).parse(form.get("kind"));
     await requestPaidService(user, {
       kind,
-      period: kind === "JOB_PLAN" ? period(form) : undefined,
+      period: kind === "JOB_PLAN" || kind === "PREMIUM_PROFILE" ? period(form) : undefined,
       packageKey: text(form, "packageKey", 20),
       jobId: text(form, "jobId", 40),
       method: method(form),

@@ -1,6 +1,6 @@
 import "server-only";
 import type { z } from "zod";
-import { jobVisible, vacancyLimit } from "@/lib/domain/job-plans";
+import { jobVisible, jobsVisible, postingCutoff, postingLive, vacancyLimit } from "@/lib/domain/job-plans";
 import { db } from "@/lib/db";
 import { AppError, conflict, forbidden, notFound } from "@/lib/errors";
 import { audit } from "@/lib/audit";
@@ -135,7 +135,12 @@ export async function assertVacancyRoom(company: { id: string; sizeBand: string 
       companyId: company.id,
       status: { in: ["PUBLISHED", "PENDING_REVIEW"] },
       ...(exceptJobId ? { id: { not: exceptJobId } } : {}),
-      OR: [{ paidUntil: null }, { paidUntil: { isSet: false } }, { paidUntil: { lte: now } }],
+      AND: [
+        // Single paid posts don't count…
+        { OR: [{ paidUntil: null }, { paidUntil: { isSet: false } }, { paidUntil: { lte: now } }] },
+        // …nor standard postings whose 30 days have run out (they are no longer shown).
+        { OR: [{ status: "PENDING_REVIEW" }, { publishedAt: { gte: postingCutoff(now) } }] },
+      ],
     },
   });
   if (open >= limit) {
@@ -145,12 +150,18 @@ export async function assertVacancyRoom(company: { id: string; sizeBand: string 
   }
 }
 
+/** Without an active subscription a new standard vacancy can't go live; a paid single post can. */
+const NO_SUBSCRIPTION =
+  "Your job posting subscription isn't active. Save this job as a draft, then renew your subscription or pay for a single job post (100 ETB / 30 days) under Plans & promotions.";
+
 export async function createJob(user: SessionUser, d: JobData, publish: boolean) {
   const company = await getEmployerCompany(user.id);
   if (!company) throw new AppError("Create your company profile first.");
   if (d.deadline && d.deadline < new Date()) throw new AppError("The deadline must be in the future.");
-  if (publish) await assertVacancyRoom(company);
+  // Verified company first, then an active subscription, then room under the vacancy limit.
   const status: JobStatus = publish ? await publishTarget(company.status) : "DRAFT";
+  if (publish && !jobsVisible(company)) throw new AppError(NO_SUBSCRIPTION);
+  if (publish) await assertVacancyRoom(company);
   const job = await db.job.create({
     data: {
       ...jobFields(d),
@@ -189,7 +200,10 @@ export async function setJobStatus(user: SessionUser, jobId: string, requested: 
   const job = await assertJobOwnership(user, jobId);
   let to = requested;
   if (!employerCanSetJobStatus(job.status, requested)) throw conflict(`Cannot change a ${job.status.toLowerCase()} job to ${requested.toLowerCase()}.`);
-  if (requested === "PUBLISHED" && job.status !== "PUBLISHED" && !(job.paidUntil && job.paidUntil > new Date())) {
+  const paidPost = !!(job.paidUntil && job.paidUntil > new Date());
+  if (requested === "PUBLISHED" && job.status !== "PUBLISHED" && !paidPost) {
+    if (job.status !== "PAUSED") await publishTarget(job.company.status); // "verify your company first" comes before the subscription
+    if (!jobsVisible(job.company)) throw new AppError(NO_SUBSCRIPTION);
     await assertVacancyRoom(job.company, job.id);
   }
   if (requested === "PUBLISHED") {
@@ -200,11 +214,26 @@ export async function setJobStatus(user: SessionUser, jobId: string, requested: 
     where: { id: jobId },
     data: {
       status: to,
-      publishedAt: to === "PUBLISHED" && !job.publishedAt ? new Date() : undefined,
+      // Publishing again after the 30 days have run out starts a new 30-day posting.
+      publishedAt: to === "PUBLISHED" && !postingLive(job) ? new Date() : undefined,
       closedAt: to === "CLOSED" ? new Date() : to === "PUBLISHED" ? null : undefined,
     },
   });
   await audit({ actorId: user.id, action: "job.status", entityType: "Job", entityId: jobId, metadata: { from: job.status, to } });
+}
+
+/**
+ * Renew a published standard posting for another 30 days from today (needs an active subscription
+ * and, if it had already run out, room under the vacancy limit).
+ */
+export async function renewJob(user: SessionUser, jobId: string) {
+  const job = await assertJobOwnership(user, jobId);
+  if (job.status !== "PUBLISHED") throw conflict("Only a published job can be renewed. Publish it instead.");
+  if (job.deadline && job.deadline < new Date()) throw new AppError("The application deadline has passed. Set a new deadline to renew this job.");
+  if (!jobsVisible(job.company)) throw new AppError(NO_SUBSCRIPTION);
+  if (!postingLive(job)) await assertVacancyRoom(job.company, job.id);
+  await db.job.update({ where: { id: jobId }, data: { publishedAt: new Date() } });
+  await audit({ actorId: user.id, action: "job.renew", entityType: "Job", entityId: jobId });
 }
 
 /** Public listing filter: published jobs whose deadline hasn't passed and whose company is in good standing. */
@@ -215,8 +244,15 @@ export function publicJobWhere(now: Date = new Date()): Prisma.JobWhereInput {
     AND: [
       // No deadline (stored as null, or never written by older/imported records) or not yet passed.
       { OR: [{ deadline: null }, { deadline: { isSet: false } }, { deadline: { gte: now } }] },
-      // Paid: the company's job posting subscription, or this job's own single post (demo listings are exempt).
-      { OR: [{ company: { isDemo: true } }, { company: { jobsVisibleUntil: { gt: now } } }, { paidUntil: { gt: now } }] },
+      // Paid: this job's own single post, or the company's subscription while the posting is within its
+      // 30 days (demo listings are exempt).
+      {
+        OR: [
+          { company: { isDemo: true } },
+          { paidUntil: { gt: now } },
+          { AND: [{ company: { jobsVisibleUntil: { gt: now } } }, { publishedAt: { gte: postingCutoff(now) } }] },
+        ],
+      },
     ],
   };
 }

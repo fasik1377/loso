@@ -2,19 +2,28 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
-import { BadgeCheck, Briefcase, CalendarCheck, Clock, EyeOff, Megaphone, Receipt, Star, Zap } from "lucide-react";
+import { BadgeCheck, Briefcase, CalendarCheck, Clock, EyeOff, Handshake, Megaphone, Receipt, Sparkles, Star, Zap } from "lucide-react";
 import { requireRolePage } from "@/lib/auth/guards";
 import { getSettings } from "@/lib/settings";
 import { describePaidService, employerPlanState } from "@/lib/services/job-plans";
 import { paymentMethodLabel } from "@/lib/domain/payment-methods";
 import {
-  COMPANY_SIZE_LABEL,
   AD_PACKAGES,
-  INTRODUCTORY_NOTE,
+  BULK_HIRING_FEATURES,
+  COMPANY_SIZE_LABEL,
+  COMPANY_VERIFICATION,
+  FEATURED_LISTING,
+  FEATURED_LISTING_FEATURES,
+  JOB_POSTING_RULES,
   JOB_PROMOTIONS,
   JOB_PROMOTION_KEYS,
+  PREMIUM_PROFILE,
+  PREMIUM_PROFILE_FEATURES,
   SINGLE_JOB_POST,
   SUBSCRIPTION,
+  SUBSCRIPTION_BENEFITS,
+  adPrice,
+  launchOfferActive,
   birr,
   sizeOf,
 } from "@/lib/domain/pricing";
@@ -46,19 +55,18 @@ export default async function EmployerPlanPage() {
   const openJobs = jobs.filter((j) => j.status !== "DRAFT");
   const lastRejected = plans.find((p) => p.status === "REJECTED" && !pending.some((q) => q.kind === p.kind));
   const pendingKinds = new Set(pending.map((p) => p.kind));
-  // Premium profiles and featured listings are no longer sold; show one only while an earlier purchase still runs.
-  const legacyActive = !!((company.premiumUntil && company.premiumUntil > now) || (company.featuredUntil && company.featuredUntil > now));
+  const launch = launchOfferActive(settings.adLaunchOfferEndsOn, now);
   const jobTitle = (id: string | null) => jobs.find((j) => j.id === id)?.title ?? null;
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Plans & promotions"
-        description={`Prices for ${COMPANY_SIZE_LABEL[size]} companies, in Ethiopian Birr. Pay in cash or by transfer, press “I have paid”, and a Looso admin confirms it. ${INTRODUCTORY_NOTE}`}
+        description={`Prices for ${COMPANY_SIZE_LABEL[size]} companies, in Ethiopian Birr. Pay by Telebirr, CBE Birr, bank transfer, M-Pesa or cash, press “I have paid”, and a Looso admin confirms it.`}
       />
 
       {/* Where the company stands */}
-      <div className={`grid gap-3 ${legacyActive ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
+      <div className="grid gap-3 sm:grid-cols-3">
         <StatusTile ok={approved} icon={<BadgeCheck className="h-5 w-5" />} title="Company verification" text={approved ? "Verified (one-time fee paid)" : "Not verified yet"} />
         <StatusTile
           ok={!!activeUntil || company.isDemo}
@@ -66,8 +74,8 @@ export default async function EmployerPlanPage() {
           title="Job posting subscription"
           text={company.isDemo ? "Demo company: always shown" : activeUntil ? `Active until ${formatDate(activeUntil)}` : "None: jobs are hidden unless paid one by one"}
         />
-        {legacyActive && <StatusTile
-          ok
+        <StatusTile
+          ok={!!((company.premiumUntil && company.premiumUntil > now) || (company.featuredUntil && company.featuredUntil > now))}
           icon={<Star className="h-5 w-5" />}
           title="Premium profile / featured listing"
           text={[
@@ -76,7 +84,7 @@ export default async function EmployerPlanPage() {
           ]
             .filter(Boolean)
             .join(" · ")}
-        />}
+        />
       </div>
 
       {pending.length > 0 && (
@@ -98,8 +106,8 @@ export default async function EmployerPlanPage() {
 
       {!approved && !company.isDemo ? (
         <Alert tone="warning" title="Verify your company first">
-          Basic employer registration is free. Company verification is a one-time {birr(size === "LARGE" ? 500_00 : 300_00)} for {COMPANY_SIZE_LABEL[size]}; pay it and upload your business licence on your{" "}
-          <Link href="/account-status" className="underline">account status page</Link>. After that you can buy a plan here.
+          Basic employer registration is free. Company verification is a one-time {birr(COMPANY_VERIFICATION[size])} for {COMPANY_SIZE_LABEL[size]}; pay it and upload your business licence on your{" "}
+          <Link href="/account-status" className="underline">account status page</Link>. A Looso admin reviews both: payment alone doesn&apos;t guarantee the verified badge. After that you can buy a plan here.
         </Alert>
       ) : (
         <>
@@ -109,8 +117,9 @@ export default async function EmployerPlanPage() {
                 icon={<CalendarCheck className="h-5 w-5" />}
                 title="Job posting subscription"
                 tag="Monthly or yearly"
-                text={`Post as many standard jobs as you like, with up to ${sub.maxVacancies} active vacancies at a time. Renewing early adds the time after the current end date.`}
+                text={`Up to ${sub.maxVacancies} active vacancies at a time. Renewing early adds the time after the current end date.`}
               >
+                <Features items={[...SUBSCRIPTION_BENEFITS]} />
                 {pendingKinds.has("JOB_PLAN") ? (
                   <Waiting />
                 ) : (
@@ -143,16 +152,41 @@ export default async function EmployerPlanPage() {
                 icon={<Zap className="h-5 w-5" />}
                 title="Featured job promotion"
                 tag="Optional promotion"
-                text="Make one job stand out. Standard job postings remain included in your subscription or the single post option."
+                text="Make one vacancy stand out. Standard job postings remain included in your subscription or the single post option."
               >
                 <PaidServiceForm
                   kind="JOB_PROMOTION"
                   optionName="packageKey"
-                  options={JOB_PROMOTION_KEYS.map((k) => ({ value: k, label: JOB_PROMOTIONS[k].label, amountMinor: JOB_PROMOTIONS[k].amount, note: `${JOB_PROMOTIONS[k].days} days · ${JOB_PROMOTIONS[k].benefit}` }))}
+                  options={JOB_PROMOTION_KEYS.map((k) => ({ value: k, label: JOB_PROMOTIONS[k].label, amountMinor: JOB_PROMOTIONS[k].amount, note: `${JOB_PROMOTIONS[k].days} days · ${JOB_PROMOTIONS[k].features.slice(0, 3).join(" · ")}` }))}
                   jobs={openJobs.map((j) => ({ id: j.id, title: j.title }))}
                 />
               </Section>
 
+              <Section icon={<Star className="h-5 w-5" />} title="Premium business profile" tag="Monthly or yearly" text="Make your company page stand out to job seekers and customers.">
+                <Features items={[...PREMIUM_PROFILE_FEATURES]} />
+                {pendingKinds.has("PREMIUM_PROFILE") ? (
+                  <Waiting />
+                ) : (
+                  <PaidServiceForm
+                    kind="PREMIUM_PROFILE"
+                    optionName="period"
+                    defaultOption="YEARLY"
+                    options={[
+                      { value: "MONTHLY", label: "Monthly", amountMinor: PREMIUM_PROFILE.MONTHLY, note: "1 month" },
+                      { value: "YEARLY", label: "Yearly", amountMinor: PREMIUM_PROFILE.YEARLY, note: `12 months · save ${birr(PREMIUM_PROFILE.MONTHLY * 12 - PREMIUM_PROFILE.YEARLY)}`, badge: "Best value" },
+                    ]}
+                  />
+                )}
+              </Section>
+
+              <Section icon={<Sparkles className="h-5 w-5" />} title="Featured business listing" tag="Optional promotion" text={`${birr(FEATURED_LISTING.amount)} for ${FEATURED_LISTING.days} days.`}>
+                <Features items={[...FEATURED_LISTING_FEATURES]} />
+                {pendingKinds.has("FEATURED_LISTING") ? (
+                  <Waiting />
+                ) : (
+                  <PaidServiceForm kind="FEATURED_LISTING" options={[{ value: "LISTING", label: `${FEATURED_LISTING.days} days`, amountMinor: FEATURED_LISTING.amount }]} />
+                )}
+              </Section>
             </div>
 
             <div className="space-y-4">
@@ -168,8 +202,26 @@ export default async function EmployerPlanPage() {
                   <h2 className="flex items-center gap-2 font-semibold text-ink">
                     <Megaphone className="h-4 w-4 text-brand" aria-hidden="true" /> Website advertising
                   </h2>
-                  <p className="text-muted">Silver to Diamond packages, from {birr(AD_PACKAGES.SILVER.amount)} for {AD_PACKAGES.SILVER.days} days.</p>
+                  <p className="text-muted">
+                    Silver to Diamond packages, from {birr(adPrice("SILVER", settings.adLaunchOfferEndsOn, now))} for {AD_PACKAGES.SILVER.days} days
+                    {launch ? <> (launch offer, officially {birr(AD_PACKAGES.SILVER.amount)})</> : null}.
+                  </p>
                   <ButtonLink href="/employer/advertisements" variant="outline" size="sm">Create an ad</ButtonLink>
+                </CardBody>
+              </Card>
+              <Card className="h-fit">
+                <CardBody className="space-y-2 text-sm">
+                  <h2 className="flex items-center gap-2 font-semibold text-ink">
+                    <Handshake className="h-4 w-4 text-brand" aria-hidden="true" /> Bulk hiring & recruitment assistance
+                  </h2>
+                  <Features items={[...BULK_HIRING_FEATURES]} />
+                  <ButtonLink href="/support/chat" variant="outline" size="sm">Ask for a quotation</ButtonLink>
+                </CardBody>
+              </Card>
+              <Card className="h-fit">
+                <CardBody className="space-y-1 text-sm">
+                  <h2 className="font-semibold text-ink">Job posting rules</h2>
+                  <Features items={[...JOB_POSTING_RULES]} />
                 </CardBody>
               </Card>
               <p className="text-xs text-muted">
@@ -240,6 +292,18 @@ function Section({ icon, title, tag, text, children }: { icon: ReactNode; title:
         {children}
       </CardBody>
     </Card>
+  );
+}
+
+function Features({ items }: { items: string[] }) {
+  return (
+    <ul className="space-y-1 text-sm text-muted">
+      {items.map((t) => (
+        <li key={t} className="flex gap-2">
+          <span className="text-success" aria-hidden="true">✓</span> {t}
+        </li>
+      ))}
+    </ul>
   );
 }
 

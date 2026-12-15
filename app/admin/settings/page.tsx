@@ -94,6 +94,11 @@ export default async function AdminSettingsPage() {
               <Input name="maxActiveServiceRequestsPerCustomer" type="number" min={1} max={100} defaultValue={settings.maxActiveServiceRequestsPerCustomer} className="max-w-[10rem]" required />
             </Field>
 
+            <h2 className="pt-4 font-semibold text-ink">Advertisement launch offer</h2>
+            <Field label="Launch prices end on" name="adLaunchOfferEndsOn" hint="Ad packages cost half the official price (Silver 1,250 ETB … Diamond 10,000 ETB) until the end of this day: the first six months of the launch campaign. Leave empty for official prices.">
+              <Input name="adLaunchOfferEndsOn" type="date" defaultValue={settings.adLaunchOfferEndsOn} className="max-w-[12rem]" />
+            </Field>
+
             <h2 className="pt-4 font-semibold text-ink">Support contact</h2>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Support phone" name="supportPhone">
