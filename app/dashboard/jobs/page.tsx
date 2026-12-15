@@ -6,7 +6,7 @@ import { ButtonLink, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { JobCard } from "@/components/marketplace/cards";
 
 export const metadata: Metadata = { title: "Jobs for me" };
-
+/* Comment */
 /** Jobs matching the worker's skills or areas, excluding ones already applied to. */
 export default async function MyJobsPage() {
   const user = await requireRolePage("WORKER");
