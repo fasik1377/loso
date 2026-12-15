@@ -4,7 +4,7 @@ import { SitePageSkeleton } from "@/components/layout/site-page-skeleton";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { serviceCategories } from "@/lib/services/taxonomy";
-import { CategoryIcon } from "@/components/marketplace/category-icon";
+import { CategoryTile } from "@/components/marketplace/category-icon";
 import { WorkerSearchView } from "@/components/marketplace/worker-search";
 
 export const metadata: Metadata = {
@@ -25,8 +25,8 @@ async function ServicesPageContent({ searchParams }: PageProps<"/services">) {
       <p className="mt-1 text-sm text-muted">Browse local professionals by service, area and rating.</p>
       <nav aria-label="Service categories" className="mt-6 flex gap-2 overflow-x-auto pb-2">
         {categories.map((c) => (
-          <Link key={c.id} href={`/services/${c.slug}`} className="inline-flex shrink-0 items-center gap-2 rounded-full border border-line bg-card px-4 py-2 text-sm text-ink hover:border-brand hover:text-brand">
-            <CategoryIcon name={c.icon} className="h-4 w-4" /> {c.name}
+          <Link key={c.id} href={`/services/${c.slug}`} className="group inline-flex shrink-0 items-center gap-2 rounded-full border border-line bg-card py-1.5 pl-1.5 pr-4 text-sm font-medium text-ink transition-colors hover:border-brand hover:text-brand">
+            <CategoryTile name={c.icon} size="sm" className="[&>span]:rounded-full" /> {c.name}
           </Link>
         ))}
       </nav>

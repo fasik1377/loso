@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CategoryIcon } from "./category-icon";
+import { CategoryTile } from "./category-icon";
 
 /** Endless, slowly scrolling ribbon of service categories. Pauses on hover/focus; static with reduced motion. */
 export function CategoryMarquee({ items, label }: { items: { slug: string; name: string; icon: string | null }[]; label: string }) {
@@ -13,9 +13,9 @@ export function CategoryMarquee({ items, label }: { items: { slug: string; name:
             <Link
               href={`/services/${c.slug}`}
               tabIndex={i >= items.length ? -1 : undefined}
-              className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-line bg-card px-4 py-2 text-sm font-medium text-ink shadow-sm transition-colors hover:border-brand/40 hover:text-brand"
+              className="group inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-line bg-card py-1.5 pl-1.5 pr-4 text-sm font-medium text-ink shadow-sm transition-colors hover:border-brand/40 hover:text-brand"
             >
-              <CategoryIcon name={c.icon} className="h-4 w-4 text-gold-600" />
+              <CategoryTile name={c.icon} size="sm" className="[&>span]:rounded-full" />
               {c.name}
             </Link>
           </li>

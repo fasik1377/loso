@@ -29,7 +29,7 @@ import { ButtonLink, Card, EmptyState } from "@/components/ui/primitives";
 import { SitePageSkeleton } from "@/components/layout/site-page-skeleton";
 import { HeroSearch } from "@/components/marketplace/hero-search";
 import { HeroStageProvider, StageCaption, StagePhotos } from "@/components/marketplace/hero-stage";
-import { CategoryIcon } from "@/components/marketplace/category-icon";
+import { CategoryTile } from "@/components/marketplace/category-icon";
 import { WorkerCard, isFeaturedWorker } from "@/components/marketplace/cards";
 import { CompanyJobsBoard } from "@/components/marketplace/company-jobs-board";
 import { AdCarouselSlot } from "@/components/marketplace/ad-carousel-slot";
@@ -223,12 +223,10 @@ async function HomePageContent() {
                 key={c.id}
                 href={`/services/${c.slug}`}
                 style={{ animationDelay: `${i * 50}ms` }}
-                className="group flex animate-fade-up flex-col items-center gap-3 rounded-2xl border border-line bg-card p-5 text-center transition-all hover:-translate-y-1 hover:border-brand/40 hover:shadow-md"
+                className="group flex animate-fade-up flex-col items-center gap-3 rounded-2xl border border-line bg-card p-5 text-center transition-all hover:-translate-y-1 hover:border-brand/40 hover:shadow-lg"
               >
-                <span className="rounded-2xl bg-brand-50 p-3.5 text-brand transition-all group-hover:scale-110 group-hover:bg-brand-deep group-hover:text-gold">
-                  <CategoryIcon name={c.icon} />
-                </span>
-                <span className="text-sm font-medium text-ink">{c.name}</span>
+                <CategoryTile name={c.icon} />
+                <span className="text-sm font-semibold text-ink">{c.name}</span>
               </Link>
             ))}
           </div>

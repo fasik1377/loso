@@ -6,7 +6,7 @@ import { saveTaxonomyAction, toggleTaxonomyAction } from "@/lib/actions/admin";
 import { humanize } from "@/lib/format";
 import { Badge, Card, CardBody, PageHeader } from "@/components/ui/primitives";
 import { ActionForm, SubmitButton } from "@/components/ui/form";
-import { CategoryIcon } from "@/components/marketplace/category-icon";
+import { CategoryTile } from "@/components/marketplace/category-icon";
 import { ActionButton, HiddenFields, SectionTitle, adminInput } from "@/components/admin/action-forms";
 
 export const metadata: Metadata = { title: "Categories & locations" };
@@ -49,7 +49,7 @@ export default async function AdminCategoriesPage() {
           <CreateForm kind="service" withSortOrder withDescription withIcon />
           <ul className="divide-y divide-line">
             {serviceCats.map((c) => (
-              <EditRow key={c.id} kind="service" row={c} withSortOrder withDescription withIcon leading={<CategoryIcon name={c.icon} className="h-5 w-5 text-brand" />} />
+              <EditRow key={c.id} kind="service" row={c} withSortOrder withDescription withIcon leading={<CategoryTile name={c.icon} size="sm" />} />
             ))}
           </ul>
         </CardBody>

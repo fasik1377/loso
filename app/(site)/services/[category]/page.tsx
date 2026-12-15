@@ -7,7 +7,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 import { db } from "@/lib/db";
-import { CategoryIcon } from "@/components/marketplace/category-icon";
+import { CategoryTile } from "@/components/marketplace/category-icon";
 import { WorkerSearchView } from "@/components/marketplace/worker-search";
 
 export async function generateMetadata({ params }: PageProps<"/services/[category]">): Promise<Metadata> {
@@ -31,10 +31,8 @@ async function ServiceCategoryPageContent({ params, searchParams }: PageProps<"/
       <Link href="/services" className="inline-flex items-center gap-1 text-sm text-muted hover:text-brand">
         <ChevronLeft className="h-4 w-4" /> All services
       </Link>
-      <div className="mt-3 flex items-center gap-3">
-        <span className="rounded-full bg-brand-50 p-3 text-brand">
-          <CategoryIcon name={category.icon} />
-        </span>
+      <div className="group mt-3 flex items-center gap-4">
+        <CategoryTile name={category.icon} size="lg" />
         <div>
           <h1 className="text-2xl font-bold text-ink">{category.name}</h1>
           {category.description && <p className="text-sm text-muted">{category.description}</p>}
