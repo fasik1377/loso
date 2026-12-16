@@ -23,6 +23,7 @@ async function FooterContent() {
         { href: "/register", label: f.joinWorker },
         { href: "/register?type=employer", label: f.hireEmployer },
         { href: "/pricing", label: t.nav.pricing },
+        { href: "/hawassa", label: "Jobs & workers in Hawassa" },
       ],
     },
     {

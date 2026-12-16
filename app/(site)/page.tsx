@@ -41,6 +41,7 @@ import { Reveal } from "@/components/ui/reveal";
 import { CountUp } from "@/components/ui/count-up";
 import { AnimatedLogo } from "@/components/brand/animated-logo";
 import { JsonLd, organizationLd, websiteLd } from "@/lib/seo";
+import { getSettings } from "@/lib/settings";
 import { NearbyWorkers } from "@/components/location/nearby-workers";
 
 /** Professional roles from companies: everything except daily labour and volunteering. */
@@ -76,7 +77,7 @@ async function hiringCompanies() {
 
 async function HomePageContent() {
   await connection(); // live data: render per request
-  const [{ t }, services, jobCats, locations, jobs, hiring, workers, top, stats] = await Promise.all([
+  const [{ t }, services, jobCats, locations, jobs, hiring, workers, top, stats, settings] = await Promise.all([
     getDictionary(),
     serviceCategories(),
     jobCategories(),
@@ -106,6 +107,7 @@ async function HomePageContent() {
       db.serviceRequest.count({ where: { status: "COMPLETED" } }),
       db.company.count({ where: { status: "APPROVED", isDemo: false } }),
     ]),
+    getSettings(),
   ]);
   const [workerCount, jobCount, completedCount, companyCount] = stats;
   const h = t.home;
@@ -135,7 +137,7 @@ async function HomePageContent() {
   return (
     <>
       {/* Structured data: who Looso is (with the spellings people search for) + site search. */}
-      <JsonLd data={[organizationLd(), websiteLd()]} />
+      <JsonLd data={[organizationLd({ phone: settings.supportPhone || undefined, email: settings.supportEmail || undefined }), websiteLd()]} />
       {/* Hero: full-bleed "stage" of real work, shutter transitions, one strong message */}
       <HeroStageProvider>
         <section className="relative isolate flex min-h-[44rem] flex-col overflow-hidden bg-brand-deep lg:min-h-[calc(100svh-4.5rem)]">
@@ -150,7 +152,7 @@ async function HomePageContent() {
               <div>
                 {/* The Looso logo, then the motto. */}
                 <h1>
-                  <span className="sr-only">Looso</span>
+                  <span className="sr-only">Looso: jobs and skilled workers in Hawassa</span>
                   <AnimatedLogo className="w-[19rem] sm:w-[28rem] xl:w-[34rem]" />
                 </h1>
                 <p className="mt-4 font-display text-2xl font-bold tracking-tight text-gold sm:text-4xl">{t.hero.motto}</p>

@@ -40,7 +40,7 @@ async function JobsPageContent({ searchParams }: PageProps<"/jobs">) {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
-      <h1 className="text-2xl font-bold text-ink">Find a job</h1>
+      <h1 className="text-2xl font-bold text-ink">Jobs in Hawassa</h1>
       <p className="mt-1 text-sm text-muted">{result.total} open {result.total === 1 ? "vacancy" : "vacancies"}</p>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[280px_1fr]">

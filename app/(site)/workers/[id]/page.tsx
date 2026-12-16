@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { SitePageSkeleton } from "@/components/layout/site-page-skeleton";
 import type { Metadata } from "next";
-import { summarize } from "@/lib/seo";
+import { JsonLd, absoluteUrl, breadcrumbLd, summarize, workerLd } from "@/lib/seo";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Clock, Languages, MapPin, MessageSquare, Navigation, Phone, Wrench, Images } from "lucide-react";
@@ -74,8 +74,30 @@ async function WorkerProfilePageContent({ params, searchParams }: PageProps<"/wo
   const area = wp.shareLocation && fresh && wp.latitude != null && wp.longitude != null ? approximate({ lat: wp.latitude, lng: wp.longitude }) : null;
   const recommendShare = wp.ratingCount > 0 ? Math.round(((wp.recommendCount ?? 0) / wp.ratingCount) * 100) : null;
 
+  const trade = workerTitle({ headline: wp.headline, services: wp.services, skills: wp.skills, bio: worker.profile?.bio, portfolio: wp.portfolio });
+  const avatar = fileUrl(worker.profile?.avatarFileId);
+
   return (
     <div className="mx-auto grid max-w-6xl gap-6 px-4 pb-28 pt-8 sm:px-6 lg:grid-cols-[1fr_360px] lg:pb-8">
+      {!worker.isDemo && (
+        <JsonLd
+          data={[
+            workerLd({
+              id: worker.id,
+              name: worker.fullName,
+              headline: trade,
+              description: summarize(worker.profile?.bio || `${worker.fullName}, ${trade.toLowerCase()} in Hawassa, on Looso.`, 300),
+              image: avatar ? absoluteUrl(avatar) : null,
+              services: wp.services.map((s) => s.title),
+              areas: wp.areas.map((a) => a.location.name),
+              rating: avg,
+              ratingCount: wp.ratingCount,
+              priceFrom: price || null,
+            }),
+            breadcrumbLd([{ name: "Looso", path: "/" }, { name: "Workers in Hawassa", path: "/services" }, { name: worker.fullName, path: `/workers/${worker.id}` }]),
+          ]}
+        />
+      )}
       <div className="space-y-6">
         <Card>
           <CardBody>

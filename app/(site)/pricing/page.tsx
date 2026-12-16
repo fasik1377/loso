@@ -47,7 +47,7 @@ import { PAYMENT_METHODS, PAYMENT_METHOD_LABELS } from "@/lib/domain/payment-met
 import { SitePageSkeleton } from "@/components/layout/site-page-skeleton";
 
 export const metadata: Metadata = {
-  title: "Pricing",
+  title: "Pricing: job posting, ads and membership in Hawassa",
   description: "Looso prices in Ethiopian Birr: 200 ETB lifetime membership for job seekers, free employer registration, company verification, job posting subscriptions, ads and promotions.",
   alternates: { canonical: "/pricing" },
 };

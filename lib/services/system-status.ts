@@ -78,7 +78,7 @@ export async function systemStatus(settings: PlatformSettings): Promise<SystemCh
   const appUrl = process.env.APP_URL ?? "";
   checks.push(
     prod && (!appUrl || appUrl.includes("localhost"))
-      ? { name: "Site address (APP_URL)", state: "warn", detail: appUrl ? `Set to ${appUrl}, a local address.` : "Not set.", fix: "Set APP_URL in Vercel to your live address (for example https://looso.et), then redeploy." }
+      ? { name: "Site address (APP_URL)", state: "warn", detail: appUrl ? `Set to ${appUrl}, a local address.` : "Not set.", fix: "Set APP_URL in Vercel to your live address (https://www.looso.et), then redeploy." }
       : { name: "Site address (APP_URL)", state: "ok", detail: appUrl || "Not set (fine on a local computer)." },
   );
   return checks;

@@ -5,10 +5,10 @@ import { appUrl } from "@/lib/config";
  * structured data (schema.org JSON-LD) that Google uses for rich results and Google for Jobs.
  */
 
-export const SITE_URL = appUrl.replace(/\/$/, "");
+export const SITE_URL = appUrl;
 export const SITE_NAME = "Looso";
 /** Spellings people type when looking for us; listed as alternate names in structured data. */
-export const SITE_ALT_NAMES = ["Loso", "Luso", "Lo", "Loo", "ሎሶ", "Looso Hawassa", "Looso Ethiopia", "Looso Jobs"];
+export const SITE_ALT_NAMES = ["Loso", "Luso", "ሎሶ", "Looso Hawassa", "Looso Ethiopia", "Looso Jobs", "looso.et"];
 export const SITE_TAGLINE = "Every Skill Has Value.";
 export const SITE_DESCRIPTION =
   "Looso (ሎሶ) is Hawassa's jobs and local services marketplace. Find jobs and vacancies in Hawassa, Sidama, and hire verified electricians, plumbers, drivers, cleaners, carpenters and other skilled workers near you.";
@@ -29,6 +29,20 @@ export const SITE_KEYWORDS = [
   "plumber Hawassa",
   "driver jobs Hawassa",
   "daily labor Hawassa",
+  "Hawassa jobs today",
+  "new vacancy Hawassa",
+  "Sidama jobs",
+  "Hawassa University jobs",
+  "Hawassa Industrial Park jobs",
+  "house maid Hawassa",
+  "cleaner Hawassa",
+  "mechanic Hawassa",
+  "carpenter Hawassa",
+  "painter Hawassa",
+  "skilled workers Ethiopia",
+  "Awasa jobs",
+  "ሀዋሳ ክፍት የስራ ቦታ",
+  "ሀዋሳ ባለሙያ",
   "ሀዋሳ ስራ",
   "ስራ ማስታወቂያ ሀዋሳ",
   "የሀዋሳ ስራ",
@@ -51,19 +65,76 @@ export function JsonLd({ data }: { data: Record<string, unknown> | Record<string
   return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, "\\u003c") }} />;
 }
 
-export function organizationLd() {
+const hawassaPlace = { "@type": "City", name: "Hawassa", alternateName: ["Awasa", "Awassa", "ሀዋሳ"], containedInPlace: { "@type": "AdministrativeArea", name: "Sidama Region, Ethiopia" } };
+
+/**
+ * Looso as a local business in Hawassa (an employment agency / marketplace): name, logo, address,
+ * map position, area served and contact, so it can appear in local results.
+ */
+export function organizationLd(contact?: { phone?: string; email?: string }) {
   return {
     "@context": "https://schema.org",
-    "@type": "Organization",
+    "@type": ["Organization", "EmploymentAgency"],
     "@id": `${SITE_URL}/#organization`,
     name: SITE_NAME,
     alternateName: SITE_ALT_NAMES,
     url: SITE_URL,
     logo: absoluteUrl("/images/brand/logo-navy.png"),
+    image: absoluteUrl("/opengraph-image.png"),
     slogan: SITE_TAGLINE,
     description: SITE_DESCRIPTION,
     address: hawassaAddress,
-    areaServed: { "@type": "City", name: "Hawassa", containedInPlace: { "@type": "AdministrativeArea", name: "Sidama, Ethiopia" } },
+    geo: { "@type": "GeoCoordinates", latitude: HAWASSA.lat, longitude: HAWASSA.lng },
+    areaServed: hawassaPlace,
+    knowsLanguage: ["en", "am", "sid"],
+    currenciesAccepted: "ETB",
+    paymentAccepted: "Cash, Telebirr, CBE Birr, Bank transfer, M-Pesa",
+    ...(contact?.phone ? { telephone: contact.phone } : {}),
+    ...(contact?.email ? { email: contact.email } : {}),
+    ...(contact?.phone || contact?.email
+      ? { contactPoint: { "@type": "ContactPoint", contactType: "customer support", areaServed: "ET", availableLanguage: ["English", "Amharic", "Sidamo"], ...(contact.phone ? { telephone: contact.phone } : {}), ...(contact.email ? { email: contact.email } : {}) } }
+      : {}),
+  };
+}
+
+/** FAQPage: questions that are shown on the page. */
+export function faqLd(faqs: { q: string; a: string }[]) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: faqs.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
+  };
+}
+
+/** A service offered in Hawassa through Looso (one per service category page). */
+export function serviceLd(s: { name: string; path: string; description: string; serviceType: string; areas: readonly string[] }) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "Service",
+    name: `${s.name} in Hawassa`,
+    serviceType: s.serviceType,
+    description: s.description,
+    url: absoluteUrl(s.path),
+    provider: { "@id": `${SITE_URL}/#organization` },
+    areaServed: [hawassaPlace, ...s.areas.map((a) => ({ "@type": "Place", name: `${a}, Hawassa` }))],
+  };
+}
+
+/** A worker's public profile: a local professional in Hawassa, with their rating when they have reviews. */
+export function workerLd(w: { id: string; name: string; headline: string | null; description: string; image: string | null; services: string[]; areas: string[]; rating: number | null; ratingCount: number; priceFrom?: string | null }) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "ProfessionalService",
+    "@id": absoluteUrl(`/workers/${w.id}`),
+    name: w.headline ? `${w.name}, ${w.headline}` : w.name,
+    description: w.description,
+    url: absoluteUrl(`/workers/${w.id}`),
+    ...(w.image ? { image: w.image } : {}),
+    address: hawassaAddress,
+    areaServed: w.areas.length ? w.areas.map((a) => ({ "@type": "Place", name: `${a}, Hawassa` })) : hawassaPlace,
+    ...(w.services.length ? { knowsAbout: w.services } : {}),
+    ...(w.priceFrom ? { priceRange: w.priceFrom } : {}),
+    ...(w.rating && w.ratingCount > 0 ? { aggregateRating: { "@type": "AggregateRating", ratingValue: Number(w.rating.toFixed(1)), reviewCount: w.ratingCount, bestRating: 5, worstRating: 1 } } : {}),
   };
 }
 

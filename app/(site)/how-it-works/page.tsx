@@ -9,8 +9,9 @@ import { Reveal } from "@/components/ui/reveal";
 import { SitePageSkeleton } from "@/components/layout/site-page-skeleton";
 
 export const metadata: Metadata = {
-  title: "How it works",
-  description: "How Looso works for workers, customers and employers: sign up with your phone number, get approved by an administrator, then find work or hire.",
+  title: "How Looso works: find jobs and hire workers in Hawassa",
+  description: "How Looso works in Hawassa for job seekers, skilled workers, customers and employers: sign up with your phone number, get approved, then find work or hire.",
+  alternates: { canonical: "/how-it-works" },
 };
 
 /** Same order as `howItWorks.roles` in the dictionaries. */

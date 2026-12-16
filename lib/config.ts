@@ -23,4 +23,14 @@ export const marketConfig = {
   },
 } as const;
 
-export const appUrl = process.env.APP_URL ?? "http://localhost:3000";
+/** The live address, used whenever APP_URL is missing or still points at a local computer in production. */
+export const PRODUCTION_URL = "https://www.looso.et";
+
+function resolveAppUrl(): string {
+  const configured = (process.env.APP_URL ?? "").trim().replace(/^["']|["']$/g, "").replace(/\/$/, "");
+  const local = !configured || /localhost|127\.0\.0\.1|0\.0\.0\.0/.test(configured);
+  if (process.env.NODE_ENV === "production" && local) return PRODUCTION_URL; // never publish a local address
+  return configured || "http://localhost:3000";
+}
+
+export const appUrl = resolveAppUrl();

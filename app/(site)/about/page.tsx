@@ -2,7 +2,11 @@ import type { Metadata } from "next";
 import { ProsePage } from "@/components/layout/prose-page";
 import { marketConfig } from "@/lib/config";
 
-export const metadata: Metadata = { title: "About" };
+export const metadata: Metadata = {
+  title: "About Looso: Hawassa's jobs and skilled workers marketplace",
+  description: "Looso (ሎሶ) was built in Hawassa to connect job seekers, skilled workers, customers and employers across Sidama. Every Skill Has Value.",
+  alternates: { canonical: "/about" },
+};
 
 export default function AboutPage() {
   return (
