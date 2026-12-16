@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { requirePermissionPage } from "@/lib/auth/guards";
 import { db } from "@/lib/db";
-import { getSettings } from "@/lib/settings";
+import { SOCIAL_NETWORKS, getSettings } from "@/lib/settings";
 import { formatMoney } from "@/lib/money";
 import { formatDateTime } from "@/lib/format";
 import { announcementAction, saveSettingsAction, toggleAnnouncementAction } from "@/lib/actions/admin";
@@ -98,6 +98,16 @@ export default async function AdminSettingsPage() {
             <Field label="Launch prices end on" name="adLaunchOfferEndsOn" hint="Ad packages cost half the official price (Silver 1,250 ETB … Diamond 10,000 ETB) until the end of this day: the first six months of the launch campaign. Leave empty for official prices.">
               <Input name="adLaunchOfferEndsOn" type="date" defaultValue={settings.adLaunchOfferEndsOn} className="max-w-[12rem]" />
             </Field>
+
+            <h2 className="pt-4 font-semibold text-ink">Official social media</h2>
+            <p className="-mt-2 text-sm text-muted">Links to Looso&apos;s own pages. They appear in the website footer and tell Google these profiles belong to Looso, which helps people find looso.et when they search “Looso”.</p>
+            <div className="grid gap-4 sm:grid-cols-2">
+              {SOCIAL_NETWORKS.map((n) => (
+                <Field key={n.key} label={n.label} name={`social_${n.key}`}>
+                  <Input name={`social_${n.key}`} type="url" maxLength={300} placeholder="https://" defaultValue={settings.socialLinks?.[n.key] ?? ""} />
+                </Field>
+              ))}
+            </div>
 
             <h2 className="pt-4 font-semibold text-ink">Support contact</h2>
             <div className="grid gap-4 sm:grid-cols-2">

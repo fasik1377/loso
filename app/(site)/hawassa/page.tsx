@@ -10,7 +10,7 @@ import { serviceCategories } from "@/lib/services/taxonomy";
 import { JsonLd, breadcrumbLd, faqLd, organizationLd } from "@/lib/seo";
 import { HAWASSA_FAQS, localServiceSeo } from "@/lib/seo-local";
 import { formatDate, humanize } from "@/lib/format";
-import { getSettings } from "@/lib/settings";
+import { getSettings, socialProfiles } from "@/lib/settings";
 import { CategoryTile } from "@/components/marketplace/category-icon";
 import { ButtonLink } from "@/components/ui/primitives";
 import { SitePageSkeleton } from "@/components/layout/site-page-skeleton";
@@ -45,7 +45,7 @@ async function HawassaContent() {
     <div>
       <JsonLd
         data={[
-          organizationLd({ phone: settings.supportPhone || undefined, email: settings.supportEmail || undefined }),
+          organizationLd({ phone: settings.supportPhone || undefined, email: settings.supportEmail || undefined, sameAs: socialProfiles(settings).map((p) => p.url) }),
           breadcrumbLd([{ name: "Looso", path: "/" }, { name: "Hawassa", path: "/hawassa" }]),
           faqLd(HAWASSA_FAQS),
         ]}

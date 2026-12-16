@@ -18,7 +18,7 @@ import { setSupportStatus } from "@/lib/services/messaging";
 import { formFile, saveUpload } from "@/lib/services/files";
 import { redirect } from "next/navigation";
 import { hideReportedMessage, resolveReport } from "@/lib/services/moderation";
-import { getSettings, settingsSchema } from "@/lib/settings";
+import { SOCIAL_NETWORKS, getSettings, settingsSchema } from "@/lib/settings";
 import { appUrl } from "@/lib/config";
 import { categorySchema, formToObject, jobSchema, staffAdvertisementSchema, staffAdvertisementUpdateSchema, type JobInput } from "@/lib/validation/schemas";
 import { invalid, safeAction } from "./safe";
@@ -312,10 +312,11 @@ export async function saveSettingsAction(_: ActionResult | null, form: FormData)
       supportPhone: String(form.get("supportPhone") ?? ""),
       supportEmail: String(form.get("supportEmail") ?? ""),
       adLaunchOfferEndsOn: String(form.get("adLaunchOfferEndsOn") ?? "").trim(),
+      socialLinks: Object.fromEntries(SOCIAL_NETWORKS.map((n) => [n.key, String(form.get(`social_${n.key}`) ?? "").trim()])),
     };
     const parsed = settingsSchema.safeParse(candidate);
     if (!parsed.success) return invalid(parsed.error);
-    const changed = Object.entries(parsed.data).filter(([k, v]) => current[k as keyof typeof current] !== v);
+    const changed = Object.entries(parsed.data).filter(([k, v]) => JSON.stringify(current[k as keyof typeof current]) !== JSON.stringify(v));
     await db.$transaction(async (tx) => {
       for (const [key, value] of changed) {
         await tx.platformSetting.upsert({ where: { key }, create: { key, value, updatedById: actor.id }, update: { value, updatedById: actor.id } });

@@ -4,7 +4,8 @@ import { ArrowRight, ArrowUp, BadgeCheck, LifeBuoy, Lock, Mail, MapPin, Phone } 
 import { Logo } from "@/components/brand/logo";
 import { buttonClass } from "@/components/ui/primitives";
 import { getDictionary } from "@/lib/i18n/server";
-import { getSettings } from "@/lib/settings";
+import { getSettings, socialProfiles } from "@/lib/settings";
+import { SocialIcon } from "./social-icon";
 import { LanguageSwitcher } from "./language-switcher";
 import { ThemeToggle } from "./theme-toggle";
 
@@ -99,6 +100,23 @@ async function FooterContent() {
                 <a href={`tel:${settings.supportPhone}`} className="inline-flex items-center gap-2.5 transition-colors hover:text-gold">
                   <Phone className="h-4 w-4 shrink-0 text-gold" aria-hidden="true" /> {settings.supportPhone}
                 </a>
+              </li>
+            )}
+            {socialProfiles(settings).length > 0 && (
+              <li className="flex flex-wrap gap-2 pt-1">
+                {socialProfiles(settings).map((p) => (
+                  <a
+                    key={p.key}
+                    href={p.url}
+                    target="_blank"
+                    rel="me noopener noreferrer"
+                    aria-label={`Looso on ${p.label}`}
+                    title={`Looso on ${p.label}`}
+                    className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-white/85 ring-1 ring-white/15 transition-all hover:-translate-y-0.5 hover:bg-gold hover:text-on-gold hover:ring-gold"
+                  >
+                    <SocialIcon name={p.key} />
+                  </a>
+                ))}
               </li>
             )}
             {settings.supportEmail && (

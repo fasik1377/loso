@@ -71,7 +71,7 @@ const hawassaPlace = { "@type": "City", name: "Hawassa", alternateName: ["Awasa"
  * Looso as a local business in Hawassa (an employment agency / marketplace): name, logo, address,
  * map position, area served and contact, so it can appear in local results.
  */
-export function organizationLd(contact?: { phone?: string; email?: string }) {
+export function organizationLd(contact?: { phone?: string; email?: string; sameAs?: string[] }) {
   return {
     "@context": "https://schema.org",
     "@type": ["Organization", "EmploymentAgency"],
@@ -87,6 +87,8 @@ export function organizationLd(contact?: { phone?: string; email?: string }) {
     geo: { "@type": "GeoCoordinates", latitude: HAWASSA.lat, longitude: HAWASSA.lng },
     areaServed: hawassaPlace,
     knowsLanguage: ["en", "am", "sid"],
+    // Official social profiles: tells search engines these pages and looso.et are the same brand.
+    ...(contact?.sameAs?.length ? { sameAs: contact.sameAs } : {}),
     currenciesAccepted: "ETB",
     paymentAccepted: "Cash, Telebirr, CBE Birr, Bank transfer, M-Pesa",
     ...(contact?.phone ? { telephone: contact.phone } : {}),
