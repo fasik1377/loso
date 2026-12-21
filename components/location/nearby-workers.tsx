@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Loader2, MapPin, Navigation, Star } from "lucide-react";
 import { formatDistance } from "@/lib/domain/geo";
@@ -95,8 +96,7 @@ export function NearbyWorkers() {
               <Link href={`/workers/${w.id}`} className="group flex items-center gap-3 rounded-2xl border border-line bg-card p-3 transition-all hover:-translate-y-0.5 hover:shadow-md">
                 <span className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand-50 text-sm font-bold text-brand">
                   {w.avatar ? (
-                    // eslint-disable-next-line @next/next/no-img-element -- authorized file route
-                    <img src={w.avatar} alt="" className="h-full w-full object-cover" />
+                    <Image src={w.avatar} alt="" width={48} height={48} className="h-full w-full object-cover" />
                   ) : (
                     w.name.split(" ").map((p) => p[0]).slice(0, 2).join("")
                   )}

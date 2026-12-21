@@ -36,8 +36,11 @@
   --color-success: #16a36a;
   --color-danger: #dc4444;
 
-  --font-sans: var(--font-inter), var(--font-ethiopic), "Nyala", ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-bricolage), var(--font-ethiopic), "Nyala", ui-sans-serif, system-ui, sans-serif;
+  /* Ethiopic glyphs on English/Sidama pages (ሎሶ, the አማ switch) use the device's built-in font
+   (Kefa on Apple, Nyala/Ebrima on Windows, Noto via system fallback on Android). Do not list
+   "Noto Sans Ethiopic" here: that is also the web font's name and would download it. */
+  --font-sans: var(--font-inter), "Kefa", "Nyala", "Ebrima", ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-bricolage), "Kefa", "Nyala", "Ebrima", ui-sans-serif, system-ui, sans-serif;
 
   --animate-fade-up: fade-up 0.5s ease-out both;
   --animate-pop-in: pop-in 0.35s ease-out both;
@@ -55,6 +58,15 @@
   --animate-word-in: word-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
   --animate-scroll-up: scroll-up 50s linear infinite;
   --animate-ken-burns: ken-burns 9s ease-out both;
+}
+
+/*
+ * The Ethiopic web font (~190 KB) is downloaded only when the page itself is in Amharic.
+ * <html lang> is set before first paint by the script in app/layout.tsx.
+ */
+html:lang(am) {
+  --font-sans: var(--font-inter), var(--font-ethiopic), "Kefa", "Nyala", ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-bricolage), var(--font-ethiopic), "Kefa", "Nyala", ui-sans-serif, system-ui, sans-serif;
 }
 
 @keyframes fade-up {

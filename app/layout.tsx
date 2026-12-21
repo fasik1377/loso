@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Inter, Noto_Sans_Ethiopic } from "next/font/google";
 import { THEME_STORAGE_KEY } from "@/lib/theme";
+import { LOCALE_COOKIE } from "@/lib/i18n/config";
 import { HAWASSA, SITE_DESCRIPTION, SITE_KEYWORDS, SITE_NAME, SITE_URL } from "@/lib/seo";
 import "./globals.css";
 
@@ -22,7 +23,6 @@ export const metadata: Metadata = {
   category: "jobs",
   creator: SITE_NAME,
   publisher: SITE_NAME,
-  alternates: { canonical: "/" },
   formatDetection: { telephone: false },
   openGraph: {
     type: "website",
@@ -60,10 +60,11 @@ export const viewport: Viewport = {
 
 /**
  * Runs before first paint: applies the saved theme (or the OS preference) so dark-mode users
- * never see a white flash, and marks JS as available for scroll-reveal animations.
+ * never see a white flash, marks JS as available for scroll-reveal animations, and sets
+ * <html lang> from the language cookie (so Amharic pages get the Ethiopic font straight away).
  * Static string with no user input.
  */
-const themeScript = `(function(){try{var d=document.documentElement;d.classList.add('js');var p=localStorage.getItem('${THEME_STORAGE_KEY}');var dark=p==='dark'||((!p||p==='system')&&window.matchMedia('(prefers-color-scheme: dark)').matches);d.dataset.theme=dark?'dark':'light';}catch(e){document.documentElement.dataset.theme='light';}})();`;
+const themeScript = `(function(){try{var d=document.documentElement;d.classList.add('js');var p=localStorage.getItem('${THEME_STORAGE_KEY}');var dark=p==='dark'||((!p||p==='system')&&window.matchMedia('(prefers-color-scheme: dark)').matches);d.dataset.theme=dark?'dark':'light';var l=document.cookie.match(/(?:^|; )${LOCALE_COOKIE}=(am|sid)(?:;|$)/);if(l)d.lang=l[1];}catch(e){document.documentElement.dataset.theme='light';}})();`;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

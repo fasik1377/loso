@@ -27,6 +27,7 @@ import { ContactForm } from "../contact/contact-form";
 export const metadata: Metadata = {
   title: "Support",
   description: "Get help with your Looso account, registration fee, verification, jobs and services, or contact the support team.",
+  alternates: { canonical: "/support" },
 };
 
 const TOPIC_ICONS: Record<string, LucideIcon> = {

@@ -7,7 +7,11 @@ import { requireUserPage } from "@/lib/auth/guards";
 import { ProsePage } from "@/components/layout/prose-page";
 import { ButtonLink } from "@/components/ui/primitives";
 
-export const metadata: Metadata = { title: "Verification" };
+export const metadata: Metadata = {
+  title: "How verification works",
+  description: "Every worker and company on Looso is checked by our team in Hawassa. See what we verify and why it keeps hiring safe.",
+  alternates: { canonical: "/verify" },
+};
 
 /** Explains the verification process; pending users are sent to their status page to act on it. */
 async function VerifyPageContent() {

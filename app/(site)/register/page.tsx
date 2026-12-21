@@ -10,7 +10,11 @@ import { str } from "@/lib/search-params";
 import { Card, CardBody } from "@/components/ui/primitives";
 import { RegisterForm } from "./register-form";
 
-export const metadata: Metadata = { title: "Create an account" };
+export const metadata: Metadata = {
+  title: "Create an account: find work or hire in Hawassa",
+  description: "Join Looso as a worker, customer or employer. Get verified, find jobs, offer your skills and hire trusted local people in Hawassa.",
+  alternates: { canonical: "/register" },
+};
 
 async function RegisterPageContent({ searchParams }: PageProps<"/register">) {
   await connection(); // live data: render per request

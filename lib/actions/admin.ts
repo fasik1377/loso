@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { AppError, type ActionResult } from "@/lib/errors";
@@ -20,6 +20,7 @@ import { redirect } from "next/navigation";
 import { hideReportedMessage, resolveReport } from "@/lib/services/moderation";
 import { SOCIAL_NETWORKS, getSettings, settingsSchema } from "@/lib/settings";
 import { appUrl } from "@/lib/config";
+import { TAXONOMY_TAG } from "@/lib/services/taxonomy";
 import { categorySchema, formToObject, jobSchema, staffAdvertisementSchema, staffAdvertisementUpdateSchema, type JobInput } from "@/lib/validation/schemas";
 import { invalid, safeAction } from "./safe";
 
@@ -274,6 +275,7 @@ export async function saveTaxonomyAction(_: ActionResult | null, form: FormData)
       else await db.location.create({ data: { name: d.name, slug: parentId ? `${slug}-${parentId.slice(-4)}` : slug, type, parentId, sortOrder: d.sortOrder } });
     }
     await audit({ actorId: actor.id, action: `taxonomy.${existingId ? "update" : "create"}`, entityType: kind, entityId: existingId, metadata: { name: d.name } });
+    updateTag(TAXONOMY_TAG); // public pages show the change straight away
     revalidatePath("/admin/categories");
     return { ok: true, message: "Saved." };
   });
@@ -290,6 +292,7 @@ export async function toggleTaxonomyAction(_: ActionResult | null, form: FormDat
     if (kind === "skill") await db.skill.update({ where, data: { active } });
     if (kind === "location") await db.location.update({ where, data: { active } });
     await audit({ actorId: actor.id, action: active ? "taxonomy.activate" : "taxonomy.deactivate", entityType: kind, entityId: where.id });
+    updateTag(TAXONOMY_TAG);
     revalidatePath("/admin/categories");
     return { ok: true, message: active ? "Activated." : "Deactivated." };
   });

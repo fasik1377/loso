@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
 import { ArrowRight, Briefcase, ChevronLeft, ChevronRight, MapPin, Megaphone, Pause, Play } from "lucide-react";
 import { cx } from "@/components/ui/primitives";
@@ -146,8 +147,8 @@ function Slide({ slide: s, active, label, t }: { slide: AdSlide; active: boolean
     <div role="group" aria-roledescription="slide" aria-label={label} inert={!active} className="relative h-full w-full shrink-0 overflow-hidden">
       {/* Background */}
       {s.image ? (
-        // eslint-disable-next-line @next/next/no-img-element -- ad banners come from the authorized file route
-        <img src={s.image} alt="" draggable={false} className={cx("absolute inset-0 h-full w-full object-cover", active && "animate-ken-burns")} />
+        // Resized for the screen (WebP/AVIF) — phones no longer download the full-size banner.
+        <Image src={s.image} alt="" fill sizes="(min-width: 1280px) 1216px, 100vw" draggable={false} className={cx("object-cover", active && "animate-ken-burns")} />
       ) : (
         <div aria-hidden="true" className={cx("absolute inset-0", s.kind === "general" ? "bg-gradient-to-br from-teal/80 via-brand-deep to-brand-deep" : "bg-gradient-to-br from-brand-deep via-brand-deep to-gold/30")}>
 

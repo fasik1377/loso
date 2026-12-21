@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useState } from "react";
 import { Expand } from "lucide-react";
 import { Lightbox, type LightboxItem } from "@/components/ui/lightbox";
@@ -18,8 +19,8 @@ export function PhotoGallery({ photos }: { photos: LightboxItem[] }) {
               aria-label={`View photo: ${p.label}`}
               className="group relative block w-full overflow-hidden rounded-xl border border-line text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
             >
-              {/* eslint-disable-next-line @next/next/no-img-element -- authorized file route */}
-              <img src={p.href} alt={p.label} loading="lazy" className="aspect-square w-full object-cover transition-transform duration-300 group-hover:scale-105" />
+              {/* Thumbnail sized for the grid; the lightbox opens the full photo. */}
+              <Image src={p.href} alt={p.label} width={480} height={480} sizes="(min-width: 640px) 240px, 50vw" className="aspect-square w-full object-cover transition-transform duration-300 group-hover:scale-105" />
               <span className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 bg-gradient-to-t from-black/70 to-transparent px-2.5 pb-2 pt-8 text-xs font-medium text-white">
                 <span className="truncate">{p.label}</span>
                 <Expand className="h-4 w-4 shrink-0 opacity-80" aria-hidden="true" />

@@ -10,7 +10,7 @@ import { Card } from "@/components/ui/primitives";
 import { SitePageSkeleton } from "@/components/layout/site-page-skeleton";
 import { ChatWindow, type ChatPerson } from "@/components/chat/chat-window";
 
-export const metadata: Metadata = { title: "Chat with Looso Support" };
+export const metadata: Metadata = { title: "Chat with Looso Support", robots: { index: false, follow: false } };
 
 const QUICK_REPLIES = ["My account approval", "Registration fee payment", "Problem with a worker", "Problem with a job", "How do I…?"];
 

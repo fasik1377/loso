@@ -2,7 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ProsePage } from "@/components/layout/prose-page";
 
-export const metadata: Metadata = { title: "Help center" };
+export const metadata: Metadata = {
+  title: "Help center",
+  description: "Answers about using Looso in Hawassa: creating an account, verification, finding jobs, hiring skilled workers, payments and safety.",
+  alternates: { canonical: "/help" },
+};
 
 const FAQ = [
   {

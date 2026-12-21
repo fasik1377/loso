@@ -7,7 +7,7 @@ import { str } from "@/lib/search-params";
 import { Alert, Card, CardBody } from "@/components/ui/primitives";
 import { ResetForm } from "./reset-form";
 
-export const metadata: Metadata = { title: "Choose a new password" };
+export const metadata: Metadata = { title: "Choose a new password", robots: { index: false, follow: false } };
 
 async function ResetPasswordPageContent({ searchParams }: PageProps<"/reset-password">) {
   await connection(); // live data: render per request

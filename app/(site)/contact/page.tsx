@@ -6,7 +6,11 @@ import { getSettings } from "@/lib/settings";
 import { Card, CardBody } from "@/components/ui/primitives";
 import { ContactForm } from "./contact-form";
 
-export const metadata: Metadata = { title: "Contact" };
+export const metadata: Metadata = {
+  title: "Contact Looso in Hawassa",
+  description: "Contact the Looso team in Hawassa, Sidama, with questions about jobs, workers, payments and verification: send a message, call or email us.",
+  alternates: { canonical: "/contact" },
+};
 
 async function ContactPageContent() {
   await connection();

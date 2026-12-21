@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
 import { ProsePage } from "@/components/layout/prose-page";
 
-export const metadata: Metadata = { title: "Terms of use" };
+export const metadata: Metadata = {
+  title: "Terms of use",
+  description: "The terms for using Looso, the jobs and local services marketplace in Hawassa, Ethiopia.",
+  alternates: { canonical: "/terms" },
+};
 
 export default function TermsPage() {
   return (

@@ -14,7 +14,11 @@ import { Logo } from "@/components/brand/logo";
 import { LoginForm } from "./login-form";
 import { getDictionary } from "@/lib/i18n/server";
 
-export const metadata: Metadata = { title: "Sign in" };
+export const metadata: Metadata = {
+  title: "Sign in",
+  description: "Sign in to your Looso account to manage your profile, jobs, applications and messages.",
+  alternates: { canonical: "/login" },
+};
 
 const POINT_ICONS = [BadgeCheck, Lock, MapPin];
 const ROLE_ICONS = [Wrench, UserRound, Building2, ShieldCheck];

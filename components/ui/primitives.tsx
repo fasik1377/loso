@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
 
@@ -115,6 +116,11 @@ export function Stat({ label, value, hint }: { label: string; value: ReactNode; 
   );
 }
 
+/** Uploads served by /api/files that next/image can resize (public pictures only reach this). */
+export function isOptimizableUpload(src: string): boolean {
+  return src.startsWith("/api/files/");
+}
+
 export function Avatar({ name, src, size = 40 }: { name: string; src?: string | null; size?: number }) {
   const letters = name
     .split(/\s+/)
@@ -122,9 +128,15 @@ export function Avatar({ name, src, size = 40 }: { name: string; src?: string | 
     .slice(0, 2)
     .map((p) => p[0]!.toUpperCase())
     .join("");
+  const cls = "shrink-0 rounded-full border border-line object-cover";
+  // Stored uploads (public avatars and logos) go through the image optimizer: a small WebP/AVIF
+  // at the displayed size instead of the original camera photo. Other sources (previews) stay as-is.
+  if (src && isOptimizableUpload(src)) {
+    return <Image src={src} alt="" width={size} height={size} className={cls} style={{ width: size, height: size }} />;
+  }
   return src ? (
-    // eslint-disable-next-line @next/next/no-img-element -- served by our authorized file route
-    <img src={src} alt="" width={size} height={size} className="shrink-0 rounded-full border border-line object-cover" style={{ width: size, height: size }} />
+    // eslint-disable-next-line @next/next/no-img-element -- local previews (blob/data URLs)
+    <img src={src} alt="" width={size} height={size} className={cls} style={{ width: size, height: size }} />
   ) : (
     <span aria-hidden="true" className="inline-flex shrink-0 items-center justify-center rounded-full bg-brand-50 font-semibold text-brand" style={{ width: size, height: size, fontSize: size / 2.6 }}>
       {letters}

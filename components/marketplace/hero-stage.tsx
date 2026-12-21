@@ -70,6 +70,11 @@ function useStage() {
 }
 
 const noopSubscribe = () => () => {};
+const subscribeLoad = (cb: () => void) => {
+  window.addEventListener("load", cb);
+  return () => window.removeEventListener("load", cb);
+};
+const pageLoaded = () => document.readyState === "complete";
 
 /** Owns the current scene and the auto-advance timer; the photo layer and caption read from it. */
 export function HeroStageProvider({ children }: { children: ReactNode }) {
@@ -131,6 +136,9 @@ function SceneImage({ scene, zoom, first }: { scene: Scene; zoom?: string; first
  */
 export function StagePhotos({ label }: { label: string }) {
   const { state } = useStage();
+  // Prefetch upcoming photos only once the page has fully loaded, so on slow mobile connections
+  // they never compete with the first photo and the rest of the page.
+  const loaded = useSyncExternalStore(subscribeLoad, pageLoaded, () => false);
   const scene = SCENES[state.index]!;
   const prev = state.prev !== null ? SCENES[state.prev]! : null;
   // With short scenes, warm the cache two photos ahead.
@@ -236,7 +244,7 @@ export function StagePhotos({ label }: { label: string }) {
       )}
 
       {/* Warm the cache for the next scenes. */}
-      {upcoming.map((u) => (
+      {loaded && upcoming.map((u) => (
         <Image key={u.key} src={u.src} alt="" fill sizes="100vw" loading="eager" className="pointer-events-none object-cover opacity-0" aria-hidden="true" />
       ))}
     </div>

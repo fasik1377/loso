@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ArrowLeft, Briefcase, LifeBuoy, Search, Wrench } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 
-export const metadata: Metadata = { title: "Page not found" };
+export const metadata: Metadata = { title: "Page not found", robots: { index: false, follow: false } };
 
 const LINKS = [
   { href: "/jobs", label: "Find jobs", icon: Briefcase },

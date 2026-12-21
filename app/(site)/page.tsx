@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
@@ -42,6 +43,8 @@ import { CountUp } from "@/components/ui/count-up";
 import { AnimatedLogo } from "@/components/brand/animated-logo";
 import { JsonLd, organizationLd, websiteLd } from "@/lib/seo";
 import { getSettings, socialProfiles } from "@/lib/settings";
+
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 import { NearbyWorkers } from "@/components/location/nearby-workers";
 
 /** Professional roles from companies: everything except daily labour and volunteering. */

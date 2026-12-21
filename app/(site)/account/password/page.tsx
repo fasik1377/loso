@@ -8,7 +8,7 @@ import { Card, CardBody } from "@/components/ui/primitives";
 import { SitePageSkeleton } from "@/components/layout/site-page-skeleton";
 import { PasswordForm } from "@/app/dashboard/settings/forms";
 
-export const metadata: Metadata = { title: "Choose a new password" };
+export const metadata: Metadata = { title: "Choose a new password", robots: { index: false, follow: false } };
 
 /** Accounts created with a temporary password (e.g. new admins) must choose their own first. */
 async function ForcedPasswordContent() {

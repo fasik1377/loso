@@ -22,7 +22,7 @@ import { db } from "@/lib/db";
 import { fileUrl } from "@/lib/services/files";
 import { CompanyVerificationForm } from "@/app/employer/company/forms";
 
-export const metadata: Metadata = { title: "Account status" };
+export const metadata: Metadata = { title: "Account status", robots: { index: false, follow: false } };
 
 async function AccountStatusPageContent() {
   await connection(); // live data: render per request
