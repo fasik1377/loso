@@ -45,7 +45,7 @@ export const DEFAULT_SETTINGS: PlatformSettings = {
   requireCompanyApprovalToPublish: true,
   requireJobReview: false,
   maxActiveServiceRequestsPerCustomer: 10,
-  supportPhone: "",
+  supportPhone: "+251979508156",
   supportEmail: "",
   // The launch campaign's first six months; an admin can move or clear it in Platform settings.
   adLaunchOfferEndsOn: "2027-06-10",

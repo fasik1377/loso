@@ -6,6 +6,7 @@ import { buttonClass } from "@/components/ui/primitives";
 import { getDictionary } from "@/lib/i18n/server";
 import { getSettings, socialProfiles } from "@/lib/settings";
 import { SocialIcon } from "./social-icon";
+import { phoneDisplay, phoneHref } from "@/lib/phone";
 import { LanguageSwitcher } from "./language-switcher";
 import { ThemeToggle } from "./theme-toggle";
 
@@ -97,8 +98,8 @@ async function FooterContent() {
             </li>
             {settings.supportPhone && (
               <li>
-                <a href={`tel:${settings.supportPhone}`} className="inline-flex items-center gap-2.5 transition-colors hover:text-gold">
-                  <Phone className="h-4 w-4 shrink-0 text-gold" aria-hidden="true" /> {settings.supportPhone}
+                <a href={phoneHref(settings.supportPhone)} className="inline-flex items-center gap-2.5 transition-colors hover:text-gold">
+                  <Phone className="h-4 w-4 shrink-0 text-gold" aria-hidden="true" /> {phoneDisplay(settings.supportPhone)}
                 </a>
               </li>
             )}

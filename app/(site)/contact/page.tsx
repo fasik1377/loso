@@ -5,6 +5,7 @@ import { connection } from "next/server";
 import { getSettings } from "@/lib/settings";
 import { Card, CardBody } from "@/components/ui/primitives";
 import { ContactForm } from "./contact-form";
+import { phoneDisplay, phoneHref } from "@/lib/phone";
 
 export const metadata: Metadata = {
   title: "Contact Looso in Hawassa",
@@ -28,7 +29,7 @@ async function ContactPageContent() {
       </div>
       <aside className="space-y-3 text-sm">
         <h2 className="font-semibold text-ink">Other ways to reach us</h2>
-        {settings.supportPhone ? <p>Phone: <a className="text-brand underline" href={`tel:${settings.supportPhone}`}>{settings.supportPhone}</a></p> : null}
+        {settings.supportPhone ? <p>Phone: <a className="text-brand underline" href={phoneHref(settings.supportPhone)}>{phoneDisplay(settings.supportPhone)}</a></p> : null}
         {settings.supportEmail ? <p>Email: <a className="text-brand underline" href={`mailto:${settings.supportEmail}`}>{settings.supportEmail}</a></p> : null}
         {!settings.supportPhone && !settings.supportEmail && <p className="text-muted">Support contact details will be published soon. Please use the form.</p>}
         <p className="text-muted">To report a specific profile, job or message, use the &ldquo;Report&rdquo; link on that item so moderators get the details.</p>

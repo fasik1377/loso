@@ -1,5 +1,6 @@
 import "server-only";
 import type { PlatformSettings } from "@/lib/settings";
+import { phoneDisplay } from "@/lib/phone";
 import {
   AD_PACKAGES,
   AD_PACKAGE_KEYS,
@@ -28,7 +29,7 @@ type Topic = { keys: RegExp; answer: (s: PlatformSettings) => string };
 
 const member = (s: PlatformSettings) => (s.registrationFeeMinor === 0 ? "free" : birr(s.registrationFeeMinor));
 const contact = (s: PlatformSettings) =>
-  [s.supportPhone && `call ${s.supportPhone}`, s.supportEmail && `email ${s.supportEmail}`, "use Chat with Looso Support (/support/chat)", "or see /contact"].filter(Boolean).join(", ");
+  [s.supportPhone && `call ${phoneDisplay(s.supportPhone)}`, s.supportEmail && `email ${s.supportEmail}`, "use Chat with Looso Support (/support/chat)", "or see /contact"].filter(Boolean).join(", ");
 
 const TOPICS: Topic[] = [
   {

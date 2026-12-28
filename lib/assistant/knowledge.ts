@@ -1,6 +1,7 @@
 import "server-only";
 import { formatMoney } from "@/lib/money";
 import type { PlatformSettings } from "@/lib/settings";
+import { phoneDisplay } from "@/lib/phone";
 import {
   AD_PACKAGES,
   AD_PACKAGE_KEYS,
@@ -80,7 +81,7 @@ export function assistantCurrentValues(settings: PlatformSettings): string {
       : "- The advertisement launch offer has ended; official ad prices apply.",
     `- Featured job promotion: ${JOB_PROMOTION_KEYS.map((k) => `${JOB_PROMOTIONS[k].label} ${JOB_PROMOTIONS[k].days} days ${birr(JOB_PROMOTIONS[k].amount)} (${JOB_PROMOTIONS[k].features.join(", ")})`).join("; ")}. Standard job postings remain included in employer subscriptions or available through the single post option.`,
     `- Premium business profile: ${birr(PREMIUM_PROFILE.MONTHLY)} per month or ${birr(PREMIUM_PROFILE.YEARLY)} per year (${PREMIUM_PROFILE_FEATURES.join(", ")}). Featured service provider: ${birr(FEATURED_PROVIDER.amount)} for ${FEATURED_PROVIDER.days} days. Featured business listing: ${birr(FEATURED_LISTING.amount)} for ${FEATURED_LISTING.days} days. Bulk hiring and recruitment assistance: ${BULK_HIRING_FEATURES.join("; ")}.`,
-    settings.supportPhone ? `- Support phone: ${settings.supportPhone}` : "- Support phone: not published; use Chat with Looso Support or /contact.",
+    settings.supportPhone ? `- Support phone: ${phoneDisplay(settings.supportPhone)}` : "- Support phone: not published; use Chat with Looso Support or /contact.",
     settings.supportEmail ? `- Support email: ${settings.supportEmail}` : "",
   ];
   return lines.filter(Boolean).join("\n");

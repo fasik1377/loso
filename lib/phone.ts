@@ -26,3 +26,18 @@ export function formatPhone(e164: string): string {
   const m = /^\+(\d{3})(\d{2})(\d{3})(\d{4})$/.exec(e164);
   return m ? `+${m[1]} ${m[2]} ${m[3]} ${m[4]}` : e164;
 }
+
+/**
+ * Public contact number in both forms people in Ethiopia use:
+ * "+251979508156" -> "+251 979 508 156 / 0979 508 156". Unrecognised input is shown as typed.
+ */
+export function phoneDisplay(phone: string): string {
+  const e164 = normalizePhone(phone);
+  const m = e164 && /^\+251(\d{3})(\d{3})(\d{3})$/.exec(e164);
+  return m ? `+251 ${m[1]} ${m[2]} ${m[3]} / 0${m[1]} ${m[2]} ${m[3]}` : phone;
+}
+
+/** tel: link that works from any phone, in Ethiopia or abroad. */
+export function phoneHref(phone: string): string {
+  return `tel:${normalizePhone(phone) ?? phone.replace(/[^\d+]/g, "")}`;
+}

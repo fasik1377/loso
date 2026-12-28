@@ -23,6 +23,7 @@ import { str } from "@/lib/search-params";
 import { ButtonLink, Card, CardBody, cx } from "@/components/ui/primitives";
 import { SitePageSkeleton } from "@/components/layout/site-page-skeleton";
 import { ContactForm } from "../contact/contact-form";
+import { phoneDisplay, phoneHref } from "@/lib/phone";
 
 export const metadata: Metadata = {
   title: "Support",
@@ -121,11 +122,11 @@ async function SupportPageContent({ searchParams }: PageProps<"/support">) {
                 <ul className="mt-4 space-y-3 text-sm">
                   {settings.supportPhone && (
                     <li>
-                      <a href={`tel:${settings.supportPhone}`} className="group flex items-center gap-3 rounded-xl border border-line p-3 transition-colors hover:border-teal/50">
+                      <a href={phoneHref(settings.supportPhone)} className="group flex items-center gap-3 rounded-xl border border-line p-3 transition-colors hover:border-teal/50">
                         <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-teal-50 text-teal-700"><Phone className="h-4 w-4" aria-hidden="true" /></span>
                         <span>
                           <span className="block text-xs text-muted">{s.phone}</span>
-                          <span className="font-semibold text-ink">{settings.supportPhone}</span>
+                          <span className="font-semibold text-ink">{phoneDisplay(settings.supportPhone)}</span>
                         </span>
                       </a>
                     </li>
