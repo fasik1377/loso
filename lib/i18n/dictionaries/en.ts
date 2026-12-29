@@ -18,6 +18,7 @@ export const en = {
   },
   footer: {
     tagline: "Every Skill Has Value.",
+    rateOnGoogle: "Rate Looso on Google",
     supporting: "Looso (ሎሶ) connects job seekers, skilled workers, customers and employers across Hawassa, Sidama — jobs, vacancies and trusted local services in one place.",
     explore: "Explore",
     browseJobs: "Browse jobs",

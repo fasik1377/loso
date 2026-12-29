@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { MapPin, MessageSquare, Navigation, Phone } from "lucide-react";
+import { MapPin, MessageSquare, Navigation, Phone, Star } from "lucide-react";
 import { googleDirectionsUrl, googleMapsEmbedUrl } from "@/lib/domain/geo";
 import { requireActivePage } from "@/lib/auth/guards";
 import { db } from "@/lib/db";
@@ -14,6 +14,7 @@ import { fileUrl } from "@/lib/services/files";
 import { formatMoney } from "@/lib/money";
 import { formatDateTime } from "@/lib/format";
 import { formatPhone } from "@/lib/phone";
+import { getSettings } from "@/lib/settings";
 import { str } from "@/lib/search-params";
 import { openServiceChatAction } from "@/lib/actions/member";
 import { Alert, Button, Card, CardBody, PageHeader } from "@/components/ui/primitives";
@@ -113,6 +114,7 @@ export default async function ServiceRequestDetailPage({ params, searchParams }:
                 <ReviewCard review={req.review} workerName={req.worker.fullName} />
                 {req.review.status === "HIDDEN" && <p className="text-xs text-muted">This review was hidden by a moderator.</p>}
                 {role === "worker" && req.review.status === "VISIBLE" && <ReviewReplyForm reviewId={req.review.id} existing={req.review.workerReply} />}
+                {role === "customer" && <GoogleReviewInvite />}
               </CardBody>
             </Card>
           ) : reviewOk ? (
@@ -157,6 +159,23 @@ export default async function ServiceRequestDetailPage({ params, searchParams }:
           <ReportButton targetType="SERVICE_REQUEST" targetId={req.id} label="Report a problem with this request" />
         </aside>
       </div>
+    </div>
+  );
+}
+
+/**
+ * After a customer has reviewed the worker, invite them to share their experience of Looso itself
+ * on Google. Shown to every reviewer whatever their rating (Google forbids asking only happy customers).
+ */
+async function GoogleReviewInvite() {
+  const { googleReviewUrl } = await getSettings();
+  if (!googleReviewUrl) return null;
+  return (
+    <div className="flex flex-col gap-3 rounded-xl border border-line bg-gold-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+      <p className="text-sm text-ink">How was your experience with Looso? Your Google review helps other people in Hawassa find trusted workers.</p>
+      <a href={googleReviewUrl} target="_blank" rel="noopener noreferrer" className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-gold px-3.5 py-2 text-sm font-semibold text-on-gold">
+        <Star className="h-4 w-4 fill-current" aria-hidden="true" /> Review Looso on Google
+      </a>
     </div>
   );
 }

@@ -24,6 +24,7 @@ export const sid: Dictionary = {
   },
   footer: {
     tagline: "Baala Dandeettira Waaga Nooho.",
+    rateOnGoogle: "Looso Google aana xiinxali",
     supporting: "Hawaasa giddo manna, dandeettanna loosa xaadisiisanno.",
     explore: "Hasi",
     browseJobs: "Loosa la'i",

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { ArrowRight, ArrowUp, BadgeCheck, LifeBuoy, Lock, Mail, MapPin, Phone } from "lucide-react";
+import { ArrowRight, ArrowUp, BadgeCheck, LifeBuoy, Lock, Mail, MapPin, Phone, Star } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { buttonClass } from "@/components/ui/primitives";
 import { getDictionary } from "@/lib/i18n/server";
@@ -100,6 +100,18 @@ async function FooterContent() {
               <li>
                 <a href={phoneHref(settings.supportPhone)} className="inline-flex items-center gap-2.5 transition-colors hover:text-gold">
                   <Phone className="h-4 w-4 shrink-0 text-gold" aria-hidden="true" /> {phoneDisplay(settings.supportPhone)}
+                </a>
+              </li>
+            )}
+            {settings.googleReviewUrl && (
+              <li>
+                <a
+                  href={settings.googleReviewUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 rounded-full bg-gold px-3.5 py-1.5 text-xs font-semibold text-on-gold transition-transform hover:-translate-y-0.5"
+                >
+                  <Star className="h-3.5 w-3.5 fill-current" aria-hidden="true" /> {f.rateOnGoogle}
                 </a>
               </li>
             )}

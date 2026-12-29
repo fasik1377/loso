@@ -32,6 +32,10 @@ export const settingsSchema = z.object({
   /** Last day of the advertisement launch offer ("YYYY-MM-DD"); empty = official prices. */
   socialLinks: z.object(Object.fromEntries(SOCIAL_NETWORKS.map((n) => [n.key, socialUrl])) as Record<SocialKey, typeof socialUrl>),
   adLaunchOfferEndsOn: z.string().regex(/^(\d{4}-\d{2}-\d{2})?$/, "Use a date, or leave it empty"),
+  /** Looso's Google Business Profile (Maps) page: listed with the social profiles for search engines. */
+  googleBusinessUrl: socialUrl,
+  /** Google "write a review" link: shown as "Rate Looso on Google" in the footer and on Support. */
+  googleReviewUrl: socialUrl,
 });
 
 export type PlatformSettings = z.infer<typeof settingsSchema>;
@@ -50,11 +54,18 @@ export const DEFAULT_SETTINGS: PlatformSettings = {
   // The launch campaign's first six months; an admin can move or clear it in Platform settings.
   adLaunchOfferEndsOn: "2027-06-10",
   socialLinks: { facebook: "", telegram: "", tiktok: "", instagram: "", linkedin: "", youtube: "", x: "" },
+  googleBusinessUrl: "",
+  googleReviewUrl: "",
 };
 
 /** The social profile links that are filled in. */
 export function socialProfiles(settings: PlatformSettings): { key: SocialKey; label: string; url: string }[] {
   return SOCIAL_NETWORKS.map((n) => ({ key: n.key, label: n.label, url: settings.socialLinks?.[n.key] ?? "" })).filter((n) => n.url);
+}
+
+/** Every official Looso profile URL, for Organization "sameAs" (social pages + Google Business Profile). */
+export function officialProfileUrls(settings: PlatformSettings): string[] {
+  return [...socialProfiles(settings).map((p) => p.url), ...(settings.googleBusinessUrl ? [settings.googleBusinessUrl] : [])];
 }
 
 export async function getSettings(): Promise<PlatformSettings> {

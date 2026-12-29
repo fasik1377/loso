@@ -93,6 +93,7 @@ async function WorkerProfilePageContent({ params, searchParams }: PageProps<"/wo
               rating: avg,
               ratingCount: wp.ratingCount,
               priceFrom: price || null,
+              reviews: worker.reviewsReceived.map((r) => ({ author: r.author.fullName.split(" ")[0]!, rating: r.rating, comment: r.comment, date: r.createdAt })),
             }),
             breadcrumbLd([{ name: "Looso", path: "/" }, { name: "Workers in Hawassa", path: "/services" }, { name: worker.fullName, path: `/workers/${worker.id}` }]),
           ]}

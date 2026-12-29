@@ -23,6 +23,7 @@ export const am: Dictionary = {
   },
   footer: {
     tagline: "እያንዳንዱ ክህሎት ዋጋ አለው።",
+    rateOnGoogle: "ሎሶን በGoogle ላይ ይገምግሙ",
     supporting: "ሎሶ (Looso) በሀዋሳ እና በሲዳማ ስራ ፈላጊዎችን፣ ባለሙያዎችን፣ ደንበኞችንና ቀጣሪዎችን ያገናኛል — ስራዎች፣ ክፍት የስራ ቦታዎችና የታመኑ የአካባቢ አገልግሎቶች በአንድ ቦታ።",
     explore: "ያስሱ",
     browseJobs: "ስራዎችን ያስሱ",

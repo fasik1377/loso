@@ -109,6 +109,17 @@ export default async function AdminSettingsPage() {
               ))}
             </div>
 
+            <h2 className="pt-4 font-semibold text-ink">Google Business Profile &amp; reviews</h2>
+            <p className="-mt-2 text-sm text-muted">From business.google.com: the profile link (Share → copy link) tells Google the listing belongs to looso.et; the review link (Ask for reviews → copy link) adds a “Rate Looso on Google” button to the footer and Support page.</p>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Google Business Profile link" name="googleBusinessUrl">
+                <Input name="googleBusinessUrl" type="url" maxLength={300} placeholder="https://maps.app.goo.gl/…" defaultValue={settings.googleBusinessUrl} />
+              </Field>
+              <Field label="Google review link" name="googleReviewUrl">
+                <Input name="googleReviewUrl" type="url" maxLength={300} placeholder="https://g.page/r/…/review" defaultValue={settings.googleReviewUrl} />
+              </Field>
+            </div>
+
             <h2 className="pt-4 font-semibold text-ink">Support contact</h2>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Support phone" name="supportPhone">

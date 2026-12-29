@@ -25,7 +25,7 @@ import { JsonLd, breadcrumbLd, jobPostingLd, summarize } from "@/lib/seo";
 export async function generateMetadata({ params }: PageProps<"/jobs/[id]">): Promise<Metadata> {
   const { id } = await params;
   const job = await db.job
-    .findUnique({ where: { id }, select: { title: true, description: true, status: true, employmentType: true, paidUntil: true, company: { select: { name: true, status: true, isDemo: true, jobsVisibleUntil: true } }, location: { select: { name: true } } } })
+    .findUnique({ where: { id }, select: { title: true, description: true, status: true, employmentType: true, paidUntil: true, publishedAt: true, company: { select: { name: true, status: true, isDemo: true, jobsVisibleUntil: true } }, location: { select: { name: true } } } })
     .catch(() => null);
   if (!job || job.status !== "PUBLISHED" || ["SUSPENDED", "REJECTED"].includes(job.company.status) || !jobVisible(job, job.company)) {
     return { title: "Job not available", robots: { index: false, follow: true } };

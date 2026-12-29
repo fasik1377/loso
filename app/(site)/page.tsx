@@ -42,7 +42,7 @@ import { Reveal } from "@/components/ui/reveal";
 import { CountUp } from "@/components/ui/count-up";
 import { AnimatedLogo } from "@/components/brand/animated-logo";
 import { JsonLd, organizationLd, websiteLd } from "@/lib/seo";
-import { getSettings, socialProfiles } from "@/lib/settings";
+import { getSettings, officialProfileUrls } from "@/lib/settings";
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 import { NearbyWorkers } from "@/components/location/nearby-workers";
@@ -140,7 +140,7 @@ async function HomePageContent() {
   return (
     <>
       {/* Structured data: who Looso is (with the spellings people search for) + site search. */}
-      <JsonLd data={[organizationLd({ phone: settings.supportPhone || undefined, email: settings.supportEmail || undefined, sameAs: socialProfiles(settings).map((p) => p.url) }), websiteLd()]} />
+      <JsonLd data={[organizationLd({ phone: settings.supportPhone || undefined, email: settings.supportEmail || undefined, sameAs: officialProfileUrls(settings) }), websiteLd()]} />
       {/* Hero: full-bleed "stage" of real work, shutter transitions, one strong message */}
       <HeroStageProvider>
         <section className="relative isolate flex min-h-[44rem] flex-col overflow-hidden bg-brand-deep lg:min-h-[calc(100svh-4.5rem)]">

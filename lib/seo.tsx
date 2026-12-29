@@ -123,7 +123,27 @@ export function serviceLd(s: { name: string; path: string; description: string; 
 }
 
 /** A worker's public profile: a local professional in Hawassa, with their rating when they have reviews. */
-export function workerLd(w: { id: string; name: string; headline: string | null; description: string; image: string | null; services: string[]; areas: string[]; rating: number | null; ratingCount: number; priceFrom?: string | null }) {
+/** Reviews for structured data: first name only (as on the page), newest first, at most 5. */
+export type LdReview = { author: string; rating: number; comment: string | null; date: Date };
+function reviewsLd(reviews: LdReview[] | undefined) {
+  const list = (reviews ?? []).slice(0, 5);
+  return list.length
+    ? {
+        review: list.map((r) => ({
+          "@type": "Review",
+          author: { "@type": "Person", name: r.author },
+          datePublished: r.date.toISOString().slice(0, 10),
+          reviewRating: { "@type": "Rating", ratingValue: r.rating, bestRating: 5, worstRating: 1 },
+          ...(r.comment ? { reviewBody: r.comment.slice(0, 500) } : {}),
+        })),
+      }
+    : {};
+}
+
+const ratingLd = (rating: number | null, count: number) =>
+  rating && count > 0 ? { aggregateRating: { "@type": "AggregateRating", ratingValue: Number(rating.toFixed(1)), reviewCount: count, bestRating: 5, worstRating: 1 } } : {};
+
+export function workerLd(w: { id: string; name: string; headline: string | null; description: string; image: string | null; services: string[]; areas: string[]; rating: number | null; ratingCount: number; priceFrom?: string | null; reviews?: LdReview[] }) {
   return {
     "@context": "https://schema.org",
     "@type": "ProfessionalService",
@@ -136,7 +156,26 @@ export function workerLd(w: { id: string; name: string; headline: string | null;
     areaServed: w.areas.length ? w.areas.map((a) => ({ "@type": "Place", name: `${a}, Hawassa` })) : hawassaPlace,
     ...(w.services.length ? { knowsAbout: w.services } : {}),
     ...(w.priceFrom ? { priceRange: w.priceFrom } : {}),
-    ...(w.rating && w.ratingCount > 0 ? { aggregateRating: { "@type": "AggregateRating", ratingValue: Number(w.rating.toFixed(1)), reviewCount: w.ratingCount, bestRating: 5, worstRating: 1 } } : {}),
+    ...ratingLd(w.rating, w.ratingCount),
+    ...reviewsLd(w.reviews),
+  };
+}
+
+/** An employer on Looso: name, logo, place, and the rating job seekers gave it. */
+export function companyLd(c: { id: string; name: string; description: string | null; logo: string | null; website: string | null; industry: string | null; place: string | null; rating: number | null; ratingCount: number; reviews?: LdReview[] }) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    "@id": absoluteUrl(`/companies/${c.id}`),
+    name: c.name,
+    url: absoluteUrl(`/companies/${c.id}`),
+    ...(c.description ? { description: summarize(c.description, 300) } : {}),
+    ...(c.logo ? { logo: c.logo, image: c.logo } : {}),
+    ...(c.website ? { sameAs: [c.website] } : {}),
+    ...(c.industry ? { knowsAbout: c.industry } : {}),
+    address: { ...hawassaAddress, ...(c.place ? { streetAddress: c.place } : {}) },
+    ...ratingLd(c.rating, c.ratingCount),
+    ...reviewsLd(c.reviews),
   };
 }
 

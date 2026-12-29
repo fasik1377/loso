@@ -13,6 +13,7 @@ import type { SessionUser } from "@/lib/auth/session";
 import type { applicationSchema, jobSchema } from "@/lib/validation/schemas";
 import { ensureConversation } from "./messaging";
 import { slugify } from "@/lib/format";
+import { announceJob } from "@/lib/search-indexing";
 
 type JobData = z.output<typeof jobSchema>;
 
@@ -79,7 +80,7 @@ export async function createStaffJob(
   const name = target.newCompanyName?.trim();
   if (!name && !target.companyId) throw new AppError("Choose an employer or enter a new employer name.");
 
-  return db.$transaction(async (tx) => {
+  const created = await db.$transaction(async (tx) => {
     let company;
     if (name) {
       company = await tx.company.create({
@@ -120,6 +121,8 @@ export async function createStaffJob(
     }
     return job;
   });
+  if (created.status === "PUBLISHED") announceJob(created.id, "updated");
+  return created;
 }
 
 /**
@@ -174,6 +177,7 @@ export async function createJob(user: SessionUser, d: JobData, publish: boolean)
     },
   });
   await audit({ actorId: user.id, action: "job.create", entityType: "Job", entityId: job.id, metadata: { status } });
+  if (status === "PUBLISHED") announceJob(job.id, "updated");
   return job;
 }
 
@@ -194,6 +198,7 @@ export async function updateJob(user: SessionUser, jobId: string, d: JobData) {
       ...(d.questions.length ? [db.jobQuestion.createMany({ data: d.questions.map((prompt, i) => ({ jobId, prompt, sortOrder: i })) })] : []),
     ]);
   }
+  if (job.status === "PUBLISHED") announceJob(jobId, "updated");
 }
 
 export async function setJobStatus(user: SessionUser, jobId: string, requested: JobStatus) {
@@ -220,6 +225,8 @@ export async function setJobStatus(user: SessionUser, jobId: string, requested: 
     },
   });
   await audit({ actorId: user.id, action: "job.status", entityType: "Job", entityId: jobId, metadata: { from: job.status, to } });
+  if (to === "PUBLISHED") announceJob(jobId, "updated");
+  else if (job.status === "PUBLISHED") announceJob(jobId, "removed");
 }
 
 /**
@@ -234,6 +241,7 @@ export async function renewJob(user: SessionUser, jobId: string) {
   if (!postingLive(job)) await assertVacancyRoom(job.company, job.id);
   await db.job.update({ where: { id: jobId }, data: { publishedAt: new Date() } });
   await audit({ actorId: user.id, action: "job.renew", entityType: "Job", entityId: jobId });
+  announceJob(jobId, "updated");
 }
 
 /** Public listing filter: published jobs whose deadline hasn't passed and whose company is in good standing. */
@@ -411,4 +419,6 @@ export async function moderateJob(actor: SessionUser, jobId: string, action: "re
       await notify({ userId: job.postedById, type: "JOB", title: `Your job "${job.title}" was ${action === "remove" ? "removed" : action + "d"}`, body: note, link: "/employer/jobs" }, tx);
     }
   });
+  if (action === "approve") announceJob(jobId, "updated");
+  if (action === "remove" && job.status === "PUBLISHED") announceJob(jobId, "removed");
 }

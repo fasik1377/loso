@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { SitePageSkeleton } from "@/components/layout/site-page-skeleton";
 import type { Metadata } from "next";
-import { summarize } from "@/lib/seo";
+import { JsonLd, absoluteUrl, breadcrumbLd, companyLd, summarize } from "@/lib/seo";
 import { notFound } from "next/navigation";
 import { Globe, MapPin } from "lucide-react";
 import { db } from "@/lib/db";
@@ -43,8 +43,28 @@ async function CompanyPageContent({ params }: PageProps<"/companies/[id]">) {
       take: 20,
     }),
   ]);
+  const logo = fileUrl(company.logoFileId);
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
+      {company.status === "APPROVED" && !company.isDemo && (
+        <JsonLd
+          data={[
+            companyLd({
+              id: company.id,
+              name: company.name,
+              description: company.description,
+              logo: logo ? absoluteUrl(logo) : null,
+              website: company.website,
+              industry: company.industry,
+              place: [company.address, company.location?.name].filter(Boolean).join(", ") || null,
+              rating: company.ratingAverage,
+              ratingCount: company.ratingCount,
+              reviews: reviews.map((r) => ({ author: r.author.fullName.split(" ")[0]!, rating: r.rating, comment: r.comment, date: r.createdAt })),
+            }),
+            breadcrumbLd([{ name: "Looso", path: "/" }, { name: "Jobs in Hawassa", path: "/jobs" }, { name: company.name, path: `/companies/${company.id}` }]),
+          ]}
+        />
+      )}
       <Card>
         <CardBody>
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center">

@@ -316,6 +316,8 @@ export async function saveSettingsAction(_: ActionResult | null, form: FormData)
       supportEmail: String(form.get("supportEmail") ?? ""),
       adLaunchOfferEndsOn: String(form.get("adLaunchOfferEndsOn") ?? "").trim(),
       socialLinks: Object.fromEntries(SOCIAL_NETWORKS.map((n) => [n.key, String(form.get(`social_${n.key}`) ?? "").trim()])),
+      googleBusinessUrl: String(form.get("googleBusinessUrl") ?? "").trim(),
+      googleReviewUrl: String(form.get("googleReviewUrl") ?? "").trim(),
     };
     const parsed = settingsSchema.safeParse(candidate);
     if (!parsed.success) return invalid(parsed.error);

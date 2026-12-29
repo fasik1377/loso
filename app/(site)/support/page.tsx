@@ -13,6 +13,7 @@ import {
   MessageCircle,
   Phone,
   ShieldAlert,
+  Star,
   UserCheck,
   Wrench,
   type LucideIcon,
@@ -139,6 +140,14 @@ async function SupportPageContent({ searchParams }: PageProps<"/support">) {
                           <span className="block text-xs text-muted">{s.email}</span>
                           <span className="block truncate font-semibold text-ink">{settings.supportEmail}</span>
                         </span>
+                      </a>
+                    </li>
+                  )}
+                  {settings.googleReviewUrl && (
+                    <li>
+                      <a href={settings.googleReviewUrl} target="_blank" rel="noopener noreferrer" className="group flex items-center gap-3 rounded-xl border border-line p-3 transition-colors hover:border-gold">
+                        <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-gold-50 text-gold-600"><Star className="h-4 w-4 fill-current" aria-hidden="true" /></span>
+                        <span className="font-semibold text-ink">{t.footer.rateOnGoogle}</span>
                       </a>
                     </li>
                   )}

@@ -61,7 +61,7 @@ export function postingLive(job: { publishedAt?: Date | null }, now: Date = new 
  * One job: shown under the company's subscription while its posting is within 30 days,
  * or on its own paid single post. Demo listings are always shown.
  */
-export function jobVisible(job: { paidUntil?: Date | null; publishedAt?: Date | null }, company: { isDemo: boolean; jobsVisibleUntil: Date | null }, now: Date = new Date()) {
+export function jobVisible(job: { paidUntil: Date | null; publishedAt: Date | null }, company: { isDemo: boolean; jobsVisibleUntil: Date | null }, now: Date = new Date()) {
   if (company.isDemo) return true;
   if (job.paidUntil && job.paidUntil > now) return true;
   return jobsVisible(company, now) && postingLive(job, now);

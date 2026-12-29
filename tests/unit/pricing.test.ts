@@ -30,13 +30,13 @@ describe("standard job postings run 30 days", () => {
   it("shows a subscription posting for 30 days, then hides it", () => {
     expect(postingLive({ publishedAt: daysAgo(29) }, now)).toBe(true);
     expect(postingLive({ publishedAt: daysAgo(31) }, now)).toBe(false);
-    expect(jobVisible({ publishedAt: daysAgo(10) }, company, now)).toBe(true);
-    expect(jobVisible({ publishedAt: daysAgo(31) }, company, now)).toBe(false);
+    expect(jobVisible({ publishedAt: daysAgo(10), paidUntil: null }, company, now)).toBe(true);
+    expect(jobVisible({ publishedAt: daysAgo(31), paidUntil: null }, company, now)).toBe(false);
   });
 
   it("a paid single post or a demo company is shown regardless", () => {
     expect(jobVisible({ publishedAt: daysAgo(31), paidUntil: daysAgo(-5) }, { isDemo: false, jobsVisibleUntil: null }, now)).toBe(true);
-    expect(jobVisible({ publishedAt: daysAgo(90) }, { isDemo: true, jobsVisibleUntil: null }, now)).toBe(true);
-    expect(jobVisible({ publishedAt: daysAgo(1) }, { isDemo: false, jobsVisibleUntil: daysAgo(1) }, now)).toBe(false);
+    expect(jobVisible({ publishedAt: daysAgo(90), paidUntil: null }, { isDemo: true, jobsVisibleUntil: null }, now)).toBe(true);
+    expect(jobVisible({ publishedAt: daysAgo(1), paidUntil: null }, { isDemo: false, jobsVisibleUntil: daysAgo(1) }, now)).toBe(false);
   });
 });
