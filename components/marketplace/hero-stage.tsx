@@ -2,7 +2,12 @@
 
 import Image, { type StaticImageData } from "next/image";
 import { createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import beauty from "@/public/images/beauty.jpg";
 import cameraMan from "@/public/images/camera_man.jpg";
+import catering from "@/public/images/catering.jpg";
+import computerRepair from "@/public/images/computer_repair.jpg";
+import decor from "@/public/images/decore.jpg";
+import delivery from "@/public/images/delivery_worker.jpg";
 import carpenter from "@/public/images/carpenter.jpg";
 import cleaner from "@/public/images/cleaner.jpg";
 import dishTv from "@/public/images/dishtv.jpg";
@@ -33,22 +38,32 @@ export type SceneKey =
   | "plumber"
   | "photographer"
   | "satellite"
-  | "shoeShiner";
+  | "shoeShiner"
+  | "hairdresser"
+  | "catering"
+  | "eventDecor"
+  | "delivery"
+  | "computerRepair";
 
 const SCENES: { key: SceneKey; src: StaticImageData; focus?: string }[] = [
   { key: "makeupArtist", src: makeupArtist, focus: "70% 50%" },
   { key: "electrician", src: electrician },
+  { key: "hairdresser", src: beauty, focus: "40% 40%" },
   { key: "phoneRepair", src: phoneFixer, focus: "50% 55%" },
   { key: "carpenter", src: carpenter },
+  { key: "catering", src: catering, focus: "70% 50%" },
   { key: "painter", src: painting, focus: "45% 50%" },
   { key: "mechanic", src: mechanic },
   { key: "officeWorker", src: officeWorker },
   { key: "driver", src: driver },
+  { key: "delivery", src: delivery, focus: "60% 45%" },
   { key: "cleaner", src: cleaner },
   { key: "mason", src: mason },
+  { key: "computerRepair", src: computerRepair, focus: "55% 40%" },
   { key: "plumber", src: pipe },
   { key: "photographer", src: cameraMan },
   { key: "satellite", src: dishTv },
+  { key: "eventDecor", src: decor },
   { key: "shoeShiner", src: shoes },
 ];
 
