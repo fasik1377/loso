@@ -7,7 +7,7 @@ import { audit } from "@/lib/audit";
 import { notify, notifyStaff } from "@/lib/notifications";
 import { canActivate, deriveAccountStage, requiresRegistrationFee, type AccountSnapshot } from "@/lib/domain/account";
 import { getSettings, registrationFeeFor } from "@/lib/settings";
-import { canAssignRole } from "@/lib/domain/permissions";
+import { canAssignRole, isManagedStaffRole } from "@/lib/domain/permissions";
 import type { DocumentKind, Role } from "@/lib/generated/prisma";
 import { manualProvider } from "@/lib/payments/providers";
 import type { SessionUser } from "@/lib/auth/session";
@@ -277,7 +277,7 @@ export async function setAccountStatus(actor: SessionUser, userId: string, actio
   const targetRoles = target.roles.map((r) => r.role);
   // Staff accounts can only be managed by a super admin; super admins cannot be suspended via UI.
   if (targetRoles.includes("SUPER_ADMIN")) throw forbidden("Super admin accounts cannot be changed here.");
-  if (targetRoles.some((r) => r === "ADMIN" || r === "MODERATOR") && !actor.roles.includes("SUPER_ADMIN")) throw forbidden();
+  if (targetRoles.some(isManagedStaffRole) && !actor.roles.includes("SUPER_ADMIN")) throw forbidden();
 
   const allowed: Record<typeof action, string[]> = { suspend: ["ACTIVE", "PENDING"], reactivate: ["SUSPENDED"], reject: ["PENDING"] };
   if (!allowed[action].includes(target.status)) throw conflict(`Cannot ${action} an account that is ${target.status.toLowerCase()}.`);
@@ -302,7 +302,7 @@ export async function setAccountStatus(actor: SessionUser, userId: string, actio
 
 export async function setStaffRole(actor: SessionUser, userId: string, role: Role, grant: boolean) {
   if (!canAssignRole(actor.roles, actor.id, userId, role)) throw forbidden();
-  if (!["ADMIN", "MODERATOR"].includes(role)) throw forbidden("Only staff roles can be changed here.");
+  if (!isManagedStaffRole(role)) throw forbidden("Only staff roles can be changed here.");
   await db.$transaction(async (tx) => {
     if (grant) await tx.userRole.upsert({ where: { userId_role: { userId, role } }, create: { userId, role, grantedById: actor.id }, update: {} });
     else await tx.userRole.deleteMany({ where: { userId, role } });

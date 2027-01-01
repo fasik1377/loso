@@ -1,5 +1,7 @@
 "use server";
 
+import { MANAGED_STAFF_ROLES, STAFF_ROLES } from "@/lib/domain/permissions";
+
 import { revalidatePath, updateTag } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
@@ -70,7 +72,7 @@ export async function accountStatusAction(_: ActionResult | null, form: FormData
 export async function staffRoleAction(_: ActionResult | null, form: FormData): Promise<ActionResult> {
   return safeAction(async () => {
     const actor = await assertPermission("roles.manage");
-    const role = z.enum(["ADMIN", "MODERATOR"]).parse(form.get("role"));
+    const role = z.enum(MANAGED_STAFF_ROLES).parse(form.get("role"));
     await setStaffRole(actor, id(form), role, form.get("grant") === "1");
     revalidatePath("/admin/users");
     return { ok: true, message: "Roles updated." };
@@ -82,7 +84,7 @@ export async function issueResetLinkAction(_: ActionResult | null, form: FormDat
     const actor = await assertPermission("users.manage");
     const user = await db.user.findUniqueOrThrow({ where: { id: id(form) }, include: { roles: true } });
     // A reset link is an account-takeover primitive: staff accounts may only be reset by a super admin.
-    if (user.roles.some((r) => r.role === "SUPER_ADMIN" || r.role === "ADMIN" || r.role === "MODERATOR") && !actor.roles.includes("SUPER_ADMIN")) {
+    if (user.roles.some((r) => STAFF_ROLES.includes(r.role)) && !actor.roles.includes("SUPER_ADMIN")) {
       throw new AppError("Only a super admin can issue reset links for staff accounts.", "FORBIDDEN");
     }
     const reset = await createPasswordReset(user.phone);

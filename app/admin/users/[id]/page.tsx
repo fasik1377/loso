@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePermissionPage } from "@/lib/auth/guards";
 import { db } from "@/lib/db";
-import { userCan, type Permission } from "@/lib/domain/permissions";
+import { MANAGED_STAFF_ROLES, STAFF_ROLES, userCan, type Permission } from "@/lib/domain/permissions";
 import { STAGE_INFO, canActivate, deriveAccountStage, type AccountSnapshot } from "@/lib/domain/account";
 import { fileUrl } from "@/lib/services/files";
 import { nationalIdForStaff } from "@/lib/services/identity";
@@ -40,6 +40,7 @@ export default async function AdminUserDetailPage({ params }: PageProps<"/admin/
     include: {
       roles: true,
       activatedBy: { select: { id: true, fullName: true } },
+      registeredBy: { select: { id: true, fullName: true } },
       profile: { include: { location: true } },
       registrationPayments: {
         include: { reviewedBy: { select: { fullName: true } }, transactions: { orderBy: { createdAt: "desc" } } },
@@ -76,7 +77,7 @@ export default async function AdminUserDetailPage({ params }: PageProps<"/admin/
   const stage = STAGE_INFO[deriveAccountStage(snapshot)];
   const activation = canActivate(snapshot);
   const isSelf = user.id === viewer.id;
-  const targetIsStaff = roles.some((r) => r === "SUPER_ADMIN" || r === "ADMIN" || r === "MODERATOR");
+  const targetIsStaff = roles.some((r) => STAFF_ROLES.includes(r));
   const viewerIsSuper = viewer.roles.includes("SUPER_ADMIN");
   const canManageTarget = !isSelf && !roles.includes("SUPER_ADMIN") && (!targetIsStaff || viewerIsSuper);
 
@@ -136,7 +137,16 @@ export default async function AdminUserDetailPage({ params }: PageProps<"/admin/
               <Item label="Roles">
                 <div className="flex flex-wrap gap-1">{roles.map((r) => <Badge key={r} tone="brand">{humanize(r)}</Badge>)}</div>
               </Item>
-              <Item label="Registered">{formatDateTime(user.createdAt)}</Item>
+              <Item label="Registered">
+                {formatDateTime(user.createdAt)}
+                {user.registeredBy ? (
+                  <span className="text-muted">
+                    {" "}by <Link href={`/admin/users?by=${user.registeredBy.id}`} className="text-brand hover:underline">{user.registeredBy.fullName}</Link>
+                  </span>
+                ) : (
+                  <span className="text-muted"> (signed up themselves)</span>
+                )}
+              </Item>
               <Item label="Activated">
                 {user.activatedAt ? (
                   <>
@@ -229,7 +239,7 @@ export default async function AdminUserDetailPage({ params }: PageProps<"/admin/
               <div className="border-t border-line pt-4">
                 <p className="mb-2 text-sm font-medium text-ink">Staff roles</p>
                 <div className="flex flex-wrap gap-2">
-                  {(["ADMIN", "MODERATOR"] as const).map((role) =>
+                  {MANAGED_STAFF_ROLES.map((role) =>
                     roles.includes(role) ? (
                       <ActionButton key={role} action={staffRoleAction} fields={{ id: user.id, role, grant: "0" }} label={`Revoke ${humanize(role)}`} />
                     ) : (

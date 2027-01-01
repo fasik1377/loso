@@ -21,6 +21,8 @@ enum Role {
   SUPER_ADMIN
   ADMIN
   MODERATOR
+  /// Field agent: registers members on their behalf; sees only the members they registered.
+  AGENT
   WORKER
   CUSTOMER
   EMPLOYER
@@ -55,6 +57,8 @@ model User {
   locale                String        @default("en")
   activatedAt           DateTime?
   activatedById         String?
+  /// Staff member (super admin, admin or agent) who created this account on the member's behalf.
+  registeredById        String?
   lastLoginAt           DateTime?
   failedLogins          Int           @default(0)
   lockedUntil           DateTime?
@@ -71,6 +75,8 @@ model User {
 
   activatedBy           User?                     @relation("ActivatedBy", fields: [activatedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
   activatedUsers        User[]                    @relation("ActivatedBy")
+  registeredBy          User?                     @relation("RegisteredBy", fields: [registeredById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  registeredUsers       User[]                    @relation("RegisteredBy")
   roles                 UserRole[]
   sessions              Session[]
   resetTokens           PasswordResetToken[]

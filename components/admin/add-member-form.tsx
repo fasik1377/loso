@@ -17,14 +17,31 @@ const TYPES: { value: MemberType; label: string; text: string; icon: ReactNode }
   { value: "CUSTOMER", label: "Customer", text: "Hires workers for services", icon: <ShoppingBag className="h-5 w-5" /> },
 ];
 
+function FeeSelect({ label }: { label: string }) {
+  return (
+    <label className="block max-w-sm">
+      <Label>{label}</Label>
+      <select name="fee" defaultValue="cash_office" className={inputClass}>
+        {PAYMENT_METHODS.map((m) => <option key={m} value={m}>Paid: {PAYMENT_METHOD_LABELS[m]}</option>)}
+        <option value="waived">Waive the fee</option>
+        <option value="later">They will pay later</option>
+      </select>
+    </label>
+  );
+}
+
 const Label = ({ children, required }: { children: ReactNode; required?: boolean }) => (
   <span className="mb-1 block text-sm font-medium text-ink">
     {children} {required && <span className="text-danger">*</span>}
   </span>
 );
 
-/** Super admin: add a worker, company or customer on their behalf (e.g. someone who came to the office). */
-export function AddMemberForm({ feeText }: { feeText: string }) {
+/**
+ * Register a worker, company or customer on their behalf (super admin, or an agent in the field).
+ * Staff who may not confirm payments or identities (e.g. agents) don't see those options: the
+ * account then waits under New members until an admin checks it.
+ */
+export function AddMemberForm({ feeText, canTakeFee = true, canVerify = true, showStaffLink = false }: { feeText: string; canTakeFee?: boolean; canVerify?: boolean; showStaffLink?: boolean }) {
   const [type, setType] = useState<MemberType>("WORKER");
   return (
     <StaffActionForm action={createMemberAction} submitLabel="Add member" variant="gold">
@@ -42,9 +59,11 @@ export function AddMemberForm({ feeText }: { feeText: string }) {
             </label>
           ))}
         </div>
-        <p className="mt-2 flex items-center gap-1.5 text-xs text-muted">
-          <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" /> Adding an admin or moderator? Use <Link href="/admin/staff" className="font-semibold text-brand underline">Admins &amp; access</Link>.
-        </p>
+        {showStaffLink && (
+          <p className="mt-2 flex items-center gap-1.5 text-xs text-muted">
+            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" /> Adding an admin, moderator or agent? Use <Link href="/admin/staff" className="font-semibold text-brand underline">Admins, agents &amp; access</Link>.
+          </p>
+        )}
       </fieldset>
 
       <div className="grid gap-4 sm:grid-cols-2">
@@ -96,37 +115,36 @@ export function AddMemberForm({ feeText }: { feeText: string }) {
             <label className="flex items-center gap-2"><input type="checkbox" name="offersServices" defaultChecked className="h-4 w-4 accent-brand" /> Offers services to customers</label>
             <label className="flex items-center gap-2"><input type="checkbox" name="seeksJobs" defaultChecked className="h-4 w-4 accent-brand" /> Looking for a job</label>
           </div>
-          <label className="block max-w-sm">
-            <Label>Registration fee ({feeText})</Label>
-            <select name="fee" defaultValue="cash_office" className={inputClass}>
-              {PAYMENT_METHODS.map((m) => <option key={m} value={m}>Paid: {PAYMENT_METHOD_LABELS[m]}</option>)}
-              <option value="waived">Waive the fee</option>
-              <option value="later">They will pay later</option>
-            </select>
-          </label>
-          <label className="flex items-start gap-2 text-sm text-ink">
-            <input type="checkbox" name="idChecked" className="mt-0.5 h-4 w-4 accent-brand" />
-            <span>I checked their National ID (or passport) in person</span>
-          </label>
-          <p className="text-xs text-muted">With the fee settled and the ID checked, the account is active right away. Otherwise it waits under New members.</p>
+          {canTakeFee ? <FeeSelect label={`Registration fee (${feeText})`} /> : <input type="hidden" name="fee" value="later" />}
+          {canVerify && (
+            <label className="flex items-start gap-2 text-sm text-ink">
+              <input type="checkbox" name="idChecked" className="mt-0.5 h-4 w-4 accent-brand" />
+              <span>I checked their National ID (or passport) in person</span>
+            </label>
+          )}
+          <p className="text-xs text-muted">
+            {canTakeFee && canVerify
+              ? "With the fee settled and the ID checked, the account is active right away. Otherwise it waits under New members."
+              : `The worker pays the registration fee (${feeText}) and uploads their ID after signing in. An admin then checks both and approves the account.`}
+          </p>
         </div>
       )}
 
       {type === "EMPLOYER" && (
         <div className="space-y-3 rounded-2xl border border-line bg-canvas/60 p-4">
-          <label className="block max-w-sm">
-            <Label>Company verification fee (300 ETB for 1–99 employees, 500 ETB for 100+)</Label>
-            <select name="fee" defaultValue="cash_office" className={inputClass}>
-              {PAYMENT_METHODS.map((m) => <option key={m} value={m}>Paid: {PAYMENT_METHOD_LABELS[m]}</option>)}
-              <option value="waived">Waive the fee</option>
-              <option value="later">They will pay later</option>
-            </select>
-          </label>
-          <label className="flex items-start gap-2 text-sm text-ink">
-            <input type="checkbox" name="licenceChecked" className="mt-0.5 h-4 w-4 accent-brand" />
-            <span>I checked their business licence / registration</span>
-          </label>
-          <p className="text-xs text-muted">With the fee settled and the licence checked, the company is active right away. Otherwise it waits under New members. To show jobs to workers they also need a job posting plan (200 birr/month or 1,000 birr/year).</p>
+          {canTakeFee ? <FeeSelect label="Company verification fee (300 ETB for 1–99 employees, 500 ETB for 100+)" /> : <input type="hidden" name="fee" value="later" />}
+          {canVerify && (
+            <label className="flex items-start gap-2 text-sm text-ink">
+              <input type="checkbox" name="licenceChecked" className="mt-0.5 h-4 w-4 accent-brand" />
+              <span>I checked their business licence / registration</span>
+            </label>
+          )}
+          <p className="text-xs text-muted">
+            {canTakeFee && canVerify
+              ? "With the fee settled and the licence checked, the company is active right away. Otherwise it waits under New members."
+              : "The company pays the verification fee (300 ETB for 1–99 employees, 500 ETB for 100+) and uploads its business licence after signing in. An admin then approves it."}{" "}
+            To show jobs to workers they also need a job posting plan (200 birr/month or 1,000 birr/year).
+          </p>
         </div>
       )}
 

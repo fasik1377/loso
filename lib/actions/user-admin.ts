@@ -211,8 +211,8 @@ const newMemberSchema = z.object({
 
 export async function createMemberAction(_: StaffActionResult | null, form: FormData): Promise<StaffActionResult> {
   return run(async () => {
-    const actor = await assertPermission("roles.manage"); // super admin only
-    await rateLimit(`addmember:${actor.id}`, 30, 60 * 60);
+    const actor = await assertPermission("members.create");
+    await rateLimit(`addmember:${actor.id}`, 60, 60 * 60);
     await confirmPassword(actor.id, String(form.get("confirmPassword") ?? ""));
     const d = newMemberSchema.parse({
       type: form.get("type"),
@@ -234,6 +234,7 @@ export async function createMemberAction(_: StaffActionResult | null, form: Form
       licenceChecked: form.get("licenceChecked") === "on",
     });
     revalidatePath("/admin/users");
+    revalidatePath("/admin/members");
     revalidatePath("/admin/approvals");
     revalidatePath("/admin");
     const kind = d.type === "EMPLOYER" ? "company account" : d.type === "WORKER" ? "worker account" : "customer account";

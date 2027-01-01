@@ -3,6 +3,7 @@ import { Suspense, type ReactNode } from "react";
 import type { SessionUser } from "@/lib/auth/session";
 import { connection } from "next/server";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import {
   Activity,
   ArrowDownRight,
@@ -56,6 +57,8 @@ export default async function AdminOverviewPage() {
   const viewer = await requirePermissionPage("admin.access");
   await connection(); // live data: render per request
   const can = (p: Permission) => userCan(viewer, p);
+  // Field agents work from their own registrations page, not the platform-wide overview.
+  if (viewer.roles.includes("AGENT") && !can("users.view")) redirect("/admin/members");
 
   const now = new Date();
 
@@ -118,7 +121,7 @@ export default async function AdminOverviewPage() {
   ).filter((t) => can(t.perm));
   const manageLinks = (
     [
-      { href: "/admin/users", label: "All users", description: "Find or add members; ban, change password, list for customers.", perm: "users.view", icon: <Users className="h-5 w-5" /> },
+      { href: "/admin/users", label: "All users", description: "Find members; ban, change password, list for customers.", perm: "users.view", icon: <Users className="h-5 w-5" /> },
       { href: "/admin/jobs", label: "Jobs & companies", description: "Review, hide or remove job posts and companies.", perm: "content.moderate", icon: <Briefcase className="h-5 w-5" />, count: pendingJobs },
       { href: "/admin/jobs/new", label: "Post a job", description: "Publish a vacancy for an employer.", perm: "jobs.post", icon: <PlusCircle className="h-5 w-5" /> },
       { href: "/admin/services", label: "Services", description: "Service providers and service requests.", perm: "content.moderate", icon: <Wrench className="h-5 w-5" /> },
@@ -126,14 +129,15 @@ export default async function AdminOverviewPage() {
       { href: "/admin/advertisements", label: "Advertisements", description: "Create and approve paid placements.", perm: "ads.manage", icon: <Megaphone className="h-5 w-5" />, count: pendingAds },
       { href: "/admin/categories", label: "Categories & locations", description: "Service types, job categories and Hawassa areas.", perm: "taxonomy.manage", icon: <Tags className="h-5 w-5" /> },
       { href: "/admin/settings", label: "Platform settings", description: "Fees, payment instructions and site options.", perm: "settings.manage", icon: <Settings className="h-5 w-5" /> },
-      { href: "/admin/staff", label: "Admins & access", description: "Add admins and choose what each one can do.", perm: "roles.manage", icon: <ShieldCheck className="h-5 w-5" /> },
+      { href: "/admin/members", label: "Registrations & agents", description: "Register members and see who each agent registered.", perm: "members.create", icon: <UserPlus className="h-5 w-5" /> },
+      { href: "/admin/staff", label: "Admins & access", description: "Add admins and agents, and choose what each one can do.", perm: "roles.manage", icon: <ShieldCheck className="h-5 w-5" /> },
       { href: "/admin/audit-logs", label: "Audit log", description: "Who did what, and when.", perm: "audit.view", icon: <ScrollText className="h-5 w-5" /> },
     ] as { href: string; label: string; description: string; perm: Permission; icon: ReactNode; count?: number }[]
   ).filter((m) => can(m.perm));
 
   const quickActions = [
     { href: "/admin/approvals", label: "New members", perm: "verifications.review" as Permission, icon: <UserCheck className="h-4 w-4" /> },
-    { href: "/admin/users?add=1#add-member", label: "Add a member", perm: "roles.manage" as Permission, icon: <UserPlus className="h-4 w-4" /> },
+    { href: "/admin/members", label: "Register a member", perm: "members.create" as Permission, icon: <UserPlus className="h-4 w-4" /> },
     { href: "/admin/jobs/new", label: "Post a job", perm: "jobs.post" as Permission, icon: <PlusCircle className="h-4 w-4" /> },
     { href: "/admin/advertisements", label: "Create an ad", perm: "ads.manage" as Permission, icon: <Megaphone className="h-4 w-4" /> },
     { href: "/admin/settings", label: "Settings", perm: "settings.manage" as Permission, icon: <ShieldCheck className="h-4 w-4" /> },

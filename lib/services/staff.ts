@@ -6,10 +6,10 @@ import { audit } from "@/lib/audit";
 import { notify } from "@/lib/notifications";
 import { hashPassword } from "@/lib/auth/password";
 import { destroyAllSessions, type SessionUser } from "@/lib/auth/session";
-import { ASSIGNABLE_PERMISSIONS, STAFF_ROLES, effectivePermissions, type Permission } from "@/lib/domain/permissions";
+import { ASSIGNABLE_PERMISSIONS, MANAGED_STAFF_ROLES, STAFF_ROLES, effectivePermissions, isManagedStaffRole, type ManagedStaffRole, type Permission } from "@/lib/domain/permissions";
 import { normalizePhone } from "@/lib/phone";
 
-export type StaffRole = "ADMIN" | "MODERATOR";
+export type StaffRole = ManagedStaffRole;
 const USERNAME_RE = /^[a-z][a-z0-9._]{2,29}$/;
 
 /** Readable temporary password (no look-alike characters) that satisfies the password policy. */
@@ -61,7 +61,7 @@ export async function listStaff() {
       staffPermissions: true,
       permissionsCustomized: true,
       roles: { select: { role: true } },
-      _count: { select: { sessions: true } },
+      _count: { select: { sessions: true, registeredUsers: true } },
     },
     orderBy: { createdAt: "asc" },
   });
@@ -120,11 +120,11 @@ export async function createStaffAccount(actor: SessionUser, d: NewStaffInput): 
 /** Changes a staff member's role and exact privileges. Takes effect on their next request. */
 export async function updateStaffAccess(actor: SessionUser, targetId: string, role: StaffRole, requested: string[]) {
   const { target, roles } = await loadStaffTarget(actor, targetId);
-  if (!roles.some((r) => r === "ADMIN" || r === "MODERATOR")) throw conflict("This account is not an admin. Create a new admin account instead.");
+  if (!roles.some(isManagedStaffRole)) throw conflict("This account is not an admin. Create a new admin account instead.");
   const before = effectivePermissions(roles, { customized: target.permissionsCustomized ?? false, list: target.staffPermissions ?? [] });
   const permissions = cleanPermissions(requested);
   await db.$transaction(async (tx) => {
-    await tx.userRole.deleteMany({ where: { userId: targetId, role: { in: ["ADMIN", "MODERATOR"] } } });
+    await tx.userRole.deleteMany({ where: { userId: targetId, role: { in: [...MANAGED_STAFF_ROLES] } } });
     await tx.userRole.create({ data: { userId: targetId, role } });
     await tx.user.update({ where: { id: targetId }, data: { staffPermissions: permissions, permissionsCustomized: true } });
     await audit(
@@ -156,7 +156,7 @@ export async function removeStaff(actor: SessionUser, targetId: string) {
   const { roles } = await loadStaffTarget(actor, targetId);
   const memberRolesLeft = roles.filter((r) => !STAFF_ROLES.includes(r));
   await db.$transaction(async (tx) => {
-    await tx.userRole.deleteMany({ where: { userId: targetId, role: { in: ["ADMIN", "MODERATOR"] } } });
+    await tx.userRole.deleteMany({ where: { userId: targetId, role: { in: [...MANAGED_STAFF_ROLES] } } });
     await tx.user.update({
       where: { id: targetId },
       data: { staffPermissions: [], permissionsCustomized: false, ...(memberRolesLeft.length === 0 ? { status: "DEACTIVATED", statusReason: "Admin access removed" } : {}) },

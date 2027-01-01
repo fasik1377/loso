@@ -9,6 +9,7 @@ export const PERMISSIONS = [
   "users.view",
   "users.manage", // suspend / reactivate, reset passwords, edit details
   "users.delete", // permanently delete member accounts (not in any role default)
+  "members.create", // register workers, companies and customers on their behalf (agents)
   "roles.manage", // grant/revoke staff roles (super admin only)
   "verifications.review",
   "payments.review",
@@ -43,12 +44,24 @@ const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     "support.chat",
   ],
   MODERATOR: ["admin.access", "users.view", "verifications.review", "content.moderate", "reports.handle", "support.chat"],
+  AGENT: ["admin.access", "members.create"],
   WORKER: [],
   CUSTOMER: [],
   EMPLOYER: [],
 };
 
-export const STAFF_ROLES: readonly Role[] = ["SUPER_ADMIN", "ADMIN", "MODERATOR"];
+export const STAFF_ROLES: readonly Role[] = ["SUPER_ADMIN", "ADMIN", "MODERATOR", "AGENT"];
+/** Staff roles the super admin can give and take away (never SUPER_ADMIN). */
+export const MANAGED_STAFF_ROLES = ["ADMIN", "MODERATOR", "AGENT"] as const;
+export type ManagedStaffRole = (typeof MANAGED_STAFF_ROLES)[number];
+export const STAFF_ROLE_INFO: Record<ManagedStaffRole, { label: string; description: string }> = {
+  ADMIN: { label: "Admin", description: "Runs the platform day to day: approvals, payments, content and more." },
+  MODERATOR: { label: "Moderator", description: "Reviews identities, content and reports." },
+  AGENT: { label: "Agent", description: "Registers workers, companies and customers in the field. Sees only the members they registered." },
+};
+export function isManagedStaffRole(r: Role): r is ManagedStaffRole {
+  return (MANAGED_STAFF_ROLES as readonly Role[]).includes(r);
+}
 export const MEMBER_ROLES: readonly Role[] = ["WORKER", "CUSTOMER", "EMPLOYER"];
 
 export function permissionsFor(roles: readonly Role[]): Set<Permission> {
@@ -66,6 +79,7 @@ export const PERMISSION_INFO: Record<Permission, { label: string; description: s
   "users.manage": { label: "Manage users", description: "Ban, reactivate and reject accounts, reset passwords, edit details, sign users out.", group: "People" },
   "users.delete": { label: "Delete users", description: "Permanently delete member accounts and all their data. Cannot be undone.", group: "People" },
   "verifications.review": { label: "Verify identities", description: "Review ID and company documents, approve accounts, see National ID details.", group: "People" },
+  "members.create": { label: "Register members", description: "Add worker, company and customer accounts on someone's behalf. Each one is listed as registered by this admin.", group: "People" },
   "support.chat": { label: "Support chat", description: "Answer members in the support inbox.", group: "People" },
   "payments.review": { label: "Review payments", description: "Confirm or reject registration fee payments and see payment proofs.", group: "Money" },
   "ads.manage": { label: "Advertisements", description: "Create, edit, delete and moderate ads and sponsored jobs.", group: "Money" },

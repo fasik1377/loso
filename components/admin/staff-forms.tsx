@@ -1,8 +1,8 @@
 "use client";
 
 import { useActionState, useState, type ReactNode } from "react";
-import { Copy, KeyRound, Loader2, ShieldCheck } from "lucide-react";
-import { ASSIGNABLE_PERMISSIONS, PERMISSION_INFO, defaultPermissionsFor, type Permission } from "@/lib/domain/permissions";
+import { Copy, Eye, KeyRound, Loader2, ShieldCheck, UserPlus } from "lucide-react";
+import { ASSIGNABLE_PERMISSIONS, MANAGED_STAFF_ROLES, PERMISSION_INFO, STAFF_ROLE_INFO, defaultPermissionsFor, type ManagedStaffRole, type Permission } from "@/lib/domain/permissions";
 import { createStaffAction, type StaffActionResult } from "@/lib/actions/staff";
 import { Alert, Button, cx } from "@/components/ui/primitives";
 import { inputClass } from "@/components/ui/form";
@@ -137,16 +137,30 @@ export function StaffActionForm({
 }
 
 /** Role + privileges editor. Choosing a role loads that role's usual privileges as a starting point. */
-export function RoleAndPermissions({ initialRole, initialPermissions }: { initialRole: "ADMIN" | "MODERATOR"; initialPermissions?: Permission[] }) {
+const ROLE_ICON: Record<ManagedStaffRole, ReactNode> = {
+  ADMIN: <ShieldCheck className="h-5 w-5" />,
+  MODERATOR: <Eye className="h-5 w-5" />,
+  AGENT: <UserPlus className="h-5 w-5" />,
+};
+
+export function RoleAndPermissions({ initialRole, initialPermissions }: { initialRole: ManagedStaffRole; initialPermissions?: Permission[] }) {
   const [role, setRole] = useState(initialRole);
   const [perms, setPerms] = useState<Permission[]>(initialPermissions ?? defaultPermissionsFor(initialRole));
+  // Agents with just the agent basics get a plain summary; anything extra shows the full picker.
+  const [showAll, setShowAll] = useState(initialRole !== "AGENT" || (initialPermissions ?? []).some((p) => !defaultPermissionsFor("AGENT").includes(p)));
   return (
     <div className="space-y-4">
       <fieldset>
         <legend className="mb-1.5 text-sm font-medium text-ink">Role</legend>
-        <div className="flex flex-wrap gap-2">
-          {(["ADMIN", "MODERATOR"] as const).map((r) => (
-            <label key={r} className={cx("flex cursor-pointer items-center gap-2 rounded-xl border px-4 py-2 text-sm font-medium", role === r ? "border-brand bg-brand-50 text-brand" : "border-line text-ink hover:bg-canvas")}>
+        <div className="grid gap-2 sm:grid-cols-3">
+          {MANAGED_STAFF_ROLES.map((r) => (
+            <label
+              key={r}
+              className={cx(
+                "flex cursor-pointer items-start gap-3 rounded-2xl border p-3 transition-colors",
+                role === r ? "border-brand bg-brand-50/60 ring-2 ring-brand/30" : "border-line bg-card hover:border-brand/40",
+              )}
+            >
               <input
                 type="radio"
                 name="role"
@@ -155,23 +169,45 @@ export function RoleAndPermissions({ initialRole, initialPermissions }: { initia
                 onChange={() => {
                   setRole(r);
                   setPerms(defaultPermissionsFor(r));
+                  setShowAll(r !== "AGENT");
                 }}
                 className="sr-only"
               />
-              <ShieldCheck className="h-4 w-4" aria-hidden="true" /> {r === "ADMIN" ? "Admin" : "Moderator"}
+              <span className={cx("rounded-xl p-2", role === r ? (r === "AGENT" ? "bg-gold text-on-gold" : "bg-brand text-on-brand") : "bg-brand-50 text-brand")} aria-hidden="true">
+                {ROLE_ICON[r]}
+              </span>
+              <span>
+                <span className="block font-semibold text-ink">{STAFF_ROLE_INFO[r].label}</span>
+                <span className="block text-xs text-muted">{STAFF_ROLE_INFO[r].description}</span>
+              </span>
             </label>
           ))}
         </div>
-        <p className="mt-1 text-xs text-muted">The role loads typical privileges; adjust them below.</p>
+        <p className="mt-1.5 text-xs text-muted">The role loads typical privileges; adjust them below.</p>
       </fieldset>
-      <PermissionPicker value={perms} onChange={setPerms} />
+      {role === "AGENT" && !showAll ? (
+        <div className="rounded-2xl border border-gold/50 bg-gold-50/60 p-4 text-sm text-ink">
+          <p className="font-semibold">What an agent can do</p>
+          <ul className="mt-1.5 list-disc space-y-0.5 pl-5 text-muted">
+            <li>Register workers, companies and customers, and give them sign-in details.</li>
+            <li>See only the members they registered, with each one&apos;s approval status.</li>
+            <li>Nothing else: payments, ID checks and approvals stay with you and your admins.</li>
+          </ul>
+          {perms.map((p) => <input key={p} type="hidden" name="permissions" value={p} />)}
+          <button type="button" onClick={() => setShowAll(true)} className="mt-2 cursor-pointer text-sm font-semibold text-brand underline-offset-4 hover:underline">
+            Give this agent more privileges
+          </button>
+        </div>
+      ) : (
+        <PermissionPicker value={perms} onChange={setPerms} />
+      )}
     </div>
   );
 }
 
-export function CreateStaffForm() {
+export function CreateStaffForm({ initialRole = "ADMIN" }: { initialRole?: ManagedStaffRole }) {
   return (
-    <StaffActionForm action={createStaffAction} submitLabel="Create admin account" variant="gold">
+    <StaffActionForm action={createStaffAction} submitLabel="Create account" variant="gold">
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="block">
           <span className="mb-1 block text-sm font-medium text-ink">Full name <span className="text-danger">*</span></span>
@@ -190,7 +226,7 @@ export function CreateStaffForm() {
           <input name="username" maxLength={30} placeholder="e.g. abebe.admin" className={inputClass} />
         </label>
       </div>
-      <RoleAndPermissions initialRole="ADMIN" />
+      <RoleAndPermissions initialRole={initialRole} />
     </StaffActionForm>
   );
 }

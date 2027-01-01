@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { UserPlus, Users } from "lucide-react";
-import { AddMemberForm } from "@/components/admin/add-member-form";
-import { getSettings } from "@/lib/settings";
-import { formatMoney } from "@/lib/money";
+import { userCan } from "@/lib/domain/permissions";
 import { requirePermissionPage } from "@/lib/auth/guards";
 import { db } from "@/lib/db";
 import type { Prisma } from "@/lib/generated/prisma";
@@ -19,18 +17,18 @@ export const metadata: Metadata = { title: "Users" };
 
 const PAGE_SIZE = 25;
 const STATUSES: readonly AccountStatus[] = ["PENDING", "ACTIVE", "REJECTED", "SUSPENDED", "DEACTIVATED"];
-const ROLES: readonly Role[] = ["WORKER", "CUSTOMER", "EMPLOYER", "MODERATOR", "ADMIN", "SUPER_ADMIN"];
+const ROLES: readonly Role[] = ["WORKER", "CUSTOMER", "EMPLOYER", "AGENT", "MODERATOR", "ADMIN", "SUPER_ADMIN"];
 const STAGE_TONE = { neutral: "neutral", warning: "warning", success: "success", danger: "danger" } as const;
 
 export default async function AdminUsersPage({ searchParams }: PageProps<"/admin/users">) {
   const viewer = await requirePermissionPage("users.view");
-  const isSuper = viewer.roles.includes("SUPER_ADMIN");
-  const settings = isSuper ? await getSettings() : null;
+  const canRegister = userCan(viewer, "members.create");
   const sp = await searchParams;
   const q = str(sp, "q");
   const status = STATUSES.find((s) => s === str(sp, "status"));
   const role = ROLES.find((r) => r === str(sp, "role"));
   const page = int(sp, "page") ?? 1;
+  const registeredBy = str(sp, "by");
 
   const phoneTerms = q ? [q.replace(/\s+/g, ""), q.replace(/\s+/g, "").replace(/^0/, "")].filter(Boolean) : [];
   const where: Prisma.UserWhereInput = {};
@@ -44,6 +42,7 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
   }
   if (status) where.status = status;
   if (role) where.roles = { some: { role } };
+  if (registeredBy) where.registeredById = registeredBy;
 
   const [total, users] = await Promise.all([
     db.user.count({ where }),
@@ -58,6 +57,7 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
         isDemo: true,
         createdAt: true,
         roles: { select: { role: true } },
+        registeredBy: { select: { id: true, fullName: true } },
         registrationPayments: { select: { status: true } },
         verifications: { where: { companyId: null }, orderBy: { createdAt: "desc" }, take: 1, select: { status: true } },
       },
@@ -72,24 +72,24 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
     <div>
       {str(sp, "deleted") && <Alert tone="success">The account was permanently deleted. The audit log keeps a record of who deleted it and why.</Alert>}
       <PageHeader title={status === "PENDING" ? "Pending approval" : "Users"} description={`${total} ${total === 1 ? "account" : "accounts"} match the current filters.`} />
-      {isSuper && settings && (
-        <details id="add-member" className="group mb-6 rounded-2xl border border-gold/50 bg-card" open={str(sp, "add") === "1"}>
-          <summary className="flex cursor-pointer list-none items-center gap-3 p-4 [&::-webkit-details-marker]:hidden">
-            <span className="rounded-xl bg-gold p-2 text-on-gold" aria-hidden="true"><UserPlus className="h-5 w-5" /></span>
-            <span className="flex-1">
-              <span className="block font-semibold text-ink">Add a member</span>
-              <span className="block text-sm text-muted">Create a worker, company or customer account for someone (for example, a person who came to the office).</span>
-            </span>
-            <span className="text-sm font-semibold text-brand group-open:hidden">Open</span>
-            <span className="hidden text-sm font-semibold text-muted group-open:inline">Close</span>
-          </summary>
-          <div className="border-t border-line p-4">
-            <AddMemberForm feeText={formatMoney(settings.registrationFeeMinor, settings.registrationFeeCurrency)} />
-          </div>
-        </details>
+{canRegister && (
+        <Link href="/admin/members?add=1#add-member" className="mb-6 flex items-center gap-3 rounded-2xl border border-gold/50 bg-card p-4 transition-colors hover:border-gold">
+          <span className="rounded-xl bg-gold p-2 text-on-gold" aria-hidden="true"><UserPlus className="h-5 w-5" /></span>
+          <span className="flex-1">
+            <span className="block font-semibold text-ink">Register a member</span>
+            <span className="block text-sm text-muted">Create a worker, company or customer account for someone, and see who each agent registered.</span>
+          </span>
+          <span className="text-sm font-semibold text-brand">Open</span>
+        </Link>
+      )}
+      {registeredBy && (
+        <Alert tone="neutral">
+          Showing only members registered by <strong>{users[0]?.registeredBy?.fullName ?? "this staff member"}</strong>. <Link href="/admin/users" className="font-semibold text-brand underline">Show all users</Link>
+        </Alert>
       )}
 
       <form method="get" className="mb-6 flex flex-wrap items-end gap-3 rounded-xl border border-line bg-card p-4" aria-label="Filter users">
+        {registeredBy && <input type="hidden" name="by" value={registeredBy} />}
         <FilterField label="Search" className="flex-1">
           <input name="q" defaultValue={q} placeholder="Name, phone or email" className={adminInput} />
         </FilterField>
@@ -137,6 +137,11 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
                     <Link href={`/admin/users/${u.id}`} className="font-medium text-brand hover:underline">{u.fullName}</Link>
                     {u.isDemo && <Badge tone="warning" className="ml-2">Demo</Badge>}
                     {u.email && <p className="text-xs text-muted">{u.email}</p>}
+                    {u.registeredBy && (
+                      <p className="text-xs text-muted">
+                        Registered by <Link href={`/admin/users?by=${u.registeredBy.id}`} className="text-brand hover:underline">{u.registeredBy.fullName}</Link>
+                      </p>
+                    )}
                   </td>
                   <td className="whitespace-nowrap">{u.phone}</td>
                   <td>

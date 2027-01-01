@@ -8,6 +8,7 @@ import { rateLimit } from "@/lib/rate-limit";
 import { confirmPassword } from "@/lib/services/auth";
 import { createStaffAccount, removeStaff, resetStaffPassword, setStaffSuspended, updateStaffAccess } from "@/lib/services/staff";
 import { formatPhone } from "@/lib/phone";
+import { MANAGED_STAFF_ROLES } from "@/lib/domain/permissions";
 
 export interface StaffActionResult {
   ok: boolean;
@@ -17,7 +18,7 @@ export interface StaffActionResult {
   credentials?: { name: string; phone: string; username: string | null; tempPassword: string };
 }
 
-const roleSchema = z.enum(["ADMIN", "MODERATOR"]);
+const roleSchema = z.enum(MANAGED_STAFF_ROLES);
 const newStaffSchema = z.object({
   fullName: z.string().trim().min(2, "Enter the full name").max(100),
   phone: z.string().trim().min(9, "Enter a phone number").max(20),

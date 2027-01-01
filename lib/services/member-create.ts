@@ -5,6 +5,7 @@ import { audit } from "@/lib/audit";
 import { hashPassword } from "@/lib/auth/password";
 import type { SessionUser } from "@/lib/auth/session";
 import { canActivate } from "@/lib/domain/account";
+import { userCan } from "@/lib/domain/permissions";
 import type { PaymentMethod } from "@/lib/domain/payment-methods";
 import { normalizePhone } from "@/lib/phone";
 import { slugify } from "@/lib/format";
@@ -35,13 +36,22 @@ export interface NewMemberInput {
 }
 
 /**
- * Super admin adds a worker, customer or company/employer on their behalf (e.g. someone who came
- * to the office). Same records as a normal sign-up; the account is approved right away when the
- * admin confirms what was checked (fee + ID for workers, fee + business licence for employers),
- * otherwise it waits under "New members" like any sign-up. Returns a one-time temporary password.
+ * Staff with "members.create" (the super admin, or an agent/admin it was given to) add a worker,
+ * customer or company/employer on their behalf. Same records as a normal sign-up, and the account
+ * remembers who registered it (registeredById).
+ *
+ * The account is approved right away only when the staff member confirmed what was checked AND is
+ * allowed to confirm it: recording a fee needs "payments.review", checking an ID or licence in person
+ * needs "verifications.review". Otherwise (e.g. a field agent) the fee stays "to pay" and the account
+ * waits under "New members" for an admin, like any sign-up. Returns a one-time temporary password.
  */
 export async function createMemberByAdmin(actor: SessionUser, d: NewMemberInput): Promise<{ userId: string; tempPassword: string; active: boolean; pendingReason?: string }> {
-  if (!actor.roles.includes("SUPER_ADMIN")) throw forbidden("Only the super admin can add members.");
+  if (!userCan(actor, "members.create")) throw forbidden("You don't have permission to register members.");
+  const canTakeFee = userCan(actor, "payments.review");
+  const canVerify = userCan(actor, "verifications.review");
+  if (!canTakeFee) d = { ...d, fee: "later" };
+  if (!canVerify) d = { ...d, idCheckedInPerson: false, licenceChecked: false };
+  const by = actor.roles.includes("SUPER_ADMIN") ? "the super admin" : actor.fullName;
   const phone = normalizePhone(d.phone);
   if (!phone) throw new AppError("Enter a valid Ethiopian phone number, e.g. 0911 234 567.");
   const email = d.email?.trim().toLowerCase() || null;
@@ -64,6 +74,7 @@ export async function createMemberByAdmin(actor: SessionUser, d: NewMemberInput)
       status: isCustomer ? "ACTIVE" : "PENDING",
       activatedAt: isCustomer ? new Date() : null,
       activatedById: isCustomer ? actor.id : null,
+      registeredById: actor.id,
       roles: { create: [{ role: d.type }] },
       profile: { create: {} },
     },
@@ -81,11 +92,11 @@ export async function createMemberByAdmin(actor: SessionUser, d: NewMemberInput)
         amountMinor: amount,
         currency: settings.registrationFeeCurrency,
         status: noFee || d.fee === "waived" ? "WAIVED" : "AWAITING_PAYMENT",
-        ...(d.fee === "waived" && !noFee ? { reviewedById: actor.id, reviewedAt: new Date(), reviewNote: "Fee waived by the super admin when adding this member" } : {}),
+        ...(d.fee === "waived" && !noFee ? { reviewedById: actor.id, reviewedAt: new Date(), reviewNote: `Fee waived by ${by} when adding this member` } : {}),
       },
     });
     if (!noFee && d.fee && d.fee !== "waived" && d.fee !== "later") {
-      await recordPaymentReceived(actor, user.id, { method: d.fee, note: "Received when the super admin added this member" });
+      await recordPaymentReceived(actor, user.id, { method: d.fee, note: `Received by ${by} when adding this member` });
     }
   }
 
@@ -95,7 +106,7 @@ export async function createMemberByAdmin(actor: SessionUser, d: NewMemberInput)
     });
     if (d.idCheckedInPerson) {
       const sub = await db.verificationSubmission.create({
-        data: { userId: user.id, status: "APPROVED", reviewerNote: "Identity document checked in person by the super admin when adding this member", reviewedById: actor.id, reviewedAt: new Date() },
+        data: { userId: user.id, status: "APPROVED", reviewerNote: `Identity document checked in person by ${by} when adding this member`, reviewedById: actor.id, reviewedAt: new Date() },
       });
       await audit({ actorId: actor.id, action: "verification.in_person", entityType: "VerificationSubmission", entityId: sub.id, metadata: { userId: user.id } });
     }
@@ -117,7 +128,7 @@ export async function createMemberByAdmin(actor: SessionUser, d: NewMemberInput)
     await db.companyMember.create({ data: { companyId: company.id, userId: user.id, role: "OWNER" } });
     if (d.licenceChecked) {
       const sub = await db.verificationSubmission.create({
-        data: { userId: user.id, companyId: company.id, status: "APPROVED", reviewerNote: "Business documents checked by the super admin when adding this member", reviewedById: actor.id, reviewedAt: new Date() },
+        data: { userId: user.id, companyId: company.id, status: "APPROVED", reviewerNote: `Business documents checked by ${by} when adding this member`, reviewedById: actor.id, reviewedAt: new Date() },
       });
       await audit({ actorId: actor.id, action: "verification.in_person", entityType: "VerificationSubmission", entityId: sub.id, metadata: { userId: user.id, companyId: company.id } });
     }
@@ -127,6 +138,6 @@ export async function createMemberByAdmin(actor: SessionUser, d: NewMemberInput)
   // Activate now if everything needed was confirmed; otherwise it waits under "New members".
   const check = canActivate((await getActivationSnapshot(user.id)).snapshot);
   if (!check.ok) return { userId: user.id, tempPassword, active: false, pendingReason: check.reason };
-  await activateUser(actor, user.id, "Added and approved by the super admin");
+  await activateUser(actor, user.id, `Added and approved by ${by}`);
   return { userId: user.id, tempPassword, active: true };
 }

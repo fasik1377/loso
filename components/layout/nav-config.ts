@@ -93,6 +93,7 @@ export function navFor(roles: Role[], permissions: readonly Permission[] = []): 
       {
         title: "Manage",
         items: [
+          { href: "/admin/members", label: "Register members", icon: "userplus", perm: "members.create" },
           { href: "/admin/users", label: "All users", icon: "users", perm: "users.view" },
           { href: "/admin/jobs", label: "Jobs & companies", icon: "briefcase", perm: "content.moderate" },
           { href: "/admin/jobs/new", label: "Post a job", icon: "plus", perm: "jobs.post" },
@@ -106,7 +107,7 @@ export function navFor(roles: Role[], permissions: readonly Permission[] = []): 
         items: [
           { href: "/admin/categories", label: "Categories & locations", icon: "tags", perm: "taxonomy.manage" },
           { href: "/admin/settings", label: "Platform settings", icon: "settings", perm: "settings.manage" },
-          { href: "/admin/staff", label: "Admins & access", icon: "shield", perm: "roles.manage" },
+          { href: "/admin/staff", label: "Admins, agents & access", icon: "shield", perm: "roles.manage" },
           { href: "/admin/audit-logs", label: "Audit log", icon: "scroll", perm: "audit.view" },
           { href: "/admin/account", label: "My password & security", icon: "key", perm: "admin.access" },
         ],
