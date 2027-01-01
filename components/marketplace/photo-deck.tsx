@@ -8,8 +8,11 @@ import mechanic from "@/public/images/mechanic.jpg";
 import officeWorker from "@/public/images/office_worker.jpg";
 import cleaner from "@/public/images/cleaner.jpg";
 import driver from "@/public/images/driver.jpg";
+import nurse from "@/public/images/nursing.jpg";
+import softwareDeveloper from "@/public/images/software_developer.jpg";
+import civilEngineer from "@/public/images/civil_engineering.jpg";
 
-const PHOTOS: StaticImageData[] = [electrician, officeWorker, carpenter, cleaner, mechanic, driver];
+const PHOTOS: StaticImageData[] = [electrician, nurse, officeWorker, carpenter, softwareDeveloper, cleaner, civilEngineer, mechanic, driver];
 
 /** Resting pose for the top three cards of the stack (front first). */
 const POSES = [

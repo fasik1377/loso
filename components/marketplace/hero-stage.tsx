@@ -21,6 +21,17 @@ import painting from "@/public/images/painting.jpg";
 import phoneFixer from "@/public/images/phone_fixer.jpg";
 import pipe from "@/public/images/pipe.jpg";
 import shoes from "@/public/images/shoes.jpg";
+import cashierPhoto from "@/public/images/cashier.jpg";
+import civilEngineeringPhoto from "@/public/images/civil_engineering.jpg";
+import furnitureMakingPhoto from "@/public/images/furniture_making.jpg";
+import lawyerPhoto from "@/public/images/lawyer.jpg";
+import nursingPhoto from "@/public/images/nursing.jpg";
+import pharmacyPhoto from "@/public/images/pharmacy.jpg";
+import refrigeratorRepairPhoto from "@/public/images/refrigerator_repair.jpg";
+import salesPromotionPhoto from "@/public/images/sales_promotion.jpg";
+import softwareDeveloperPhoto from "@/public/images/software_developer.jpg";
+import storekeeperPhoto from "@/public/images/storekeeper.jpg";
+import uiUxPhoto from "@/public/images/ui_ux.jpg";
 import { cx } from "@/components/ui/primitives";
 
 /** Caption keys match `hero.photos` in the dictionaries. `focus` = object-position for full-bleed crops. */
@@ -43,26 +54,48 @@ export type SceneKey =
   | "catering"
   | "eventDecor"
   | "delivery"
-  | "computerRepair";
+  | "computerRepair"
+  | "civilEngineer"
+  | "pharmacist"
+  | "nurse"
+  | "furnitureMaker"
+  | "cashier"
+  | "storekeeper"
+  | "fridgeRepair"
+  | "lawyer"
+  | "salesPromotion"
+  | "uiUxDesigner"
+  | "softwareDeveloper";
 
 const SCENES: { key: SceneKey; src: StaticImageData; focus?: string }[] = [
   { key: "makeupArtist", src: makeupArtist, focus: "70% 50%" },
   { key: "electrician", src: electrician },
+  { key: "nurse", src: nursingPhoto, focus: "55% 45%" },
   { key: "hairdresser", src: beauty, focus: "40% 40%" },
   { key: "phoneRepair", src: phoneFixer, focus: "50% 55%" },
+  { key: "softwareDeveloper", src: softwareDeveloperPhoto },
   { key: "carpenter", src: carpenter },
+  { key: "civilEngineer", src: civilEngineeringPhoto },
   { key: "catering", src: catering, focus: "70% 50%" },
   { key: "painter", src: painting, focus: "45% 50%" },
+  { key: "pharmacist", src: pharmacyPhoto, focus: "50% 8%" },
   { key: "mechanic", src: mechanic },
+  { key: "cashier", src: cashierPhoto, focus: "50% 28%" },
   { key: "officeWorker", src: officeWorker },
+  { key: "lawyer", src: lawyerPhoto, focus: "50% 35%" },
   { key: "driver", src: driver },
   { key: "delivery", src: delivery, focus: "60% 45%" },
   { key: "cleaner", src: cleaner },
+  { key: "storekeeper", src: storekeeperPhoto, focus: "50% 25%" },
   { key: "mason", src: mason },
+  { key: "furnitureMaker", src: furnitureMakingPhoto },
   { key: "computerRepair", src: computerRepair, focus: "55% 40%" },
   { key: "plumber", src: pipe },
+  { key: "fridgeRepair", src: refrigeratorRepairPhoto, focus: "50% 30%" },
   { key: "photographer", src: cameraMan },
+  { key: "uiUxDesigner", src: uiUxPhoto, focus: "50% 70%" },
   { key: "satellite", src: dishTv },
+  { key: "salesPromotion", src: salesPromotionPhoto, focus: "50% 25%" },
   { key: "eventDecor", src: decor },
   { key: "shoeShiner", src: shoes },
 ];
